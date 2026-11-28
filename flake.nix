@@ -107,7 +107,7 @@
 
           modules = commonModules ++ [
             ./hosts/tigris
-            ./modules/nixos/hyprland-desktop.nix
+            ./modules/nixos/desktop-hyprland.nix
             ./modules/nixos/users.nix
 
             # Users from lib/users.nix present on this host.
@@ -128,7 +128,7 @@
 
           modules = commonModules ++ [
             ./hosts/framework13
-            ./modules/nixos/hyprland-desktop.nix
+            ./modules/nixos/desktop-hyprland.nix
             ./modules/nixos/users.nix
 
             # Users from lib/users.nix present on this host.

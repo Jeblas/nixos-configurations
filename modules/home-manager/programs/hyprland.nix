@@ -13,7 +13,7 @@ let
 
 in
 {
-  # Applications from modules/nixos/hyprland-desktop.nix that support
+  # Applications from modules/nixos/desktop-hyprland.nix that support
   # declarative config. The compositor itself is still started system-wide.
 
   # Regular/standard pointer for the Hyprland session: the Adwaita arrow
@@ -369,7 +369,7 @@ in
   };
 
   # Lock screen. Home Manager installs the binary and writes hyprlock.conf;
-  # modules/nixos/hyprland-desktop.nix registers the matching NixOS PAM service,
+  # modules/nixos/desktop-hyprland.nix registers the matching NixOS PAM service,
   # without which the password can never be checked.
   programs.hyprlock = {
     enable = true;

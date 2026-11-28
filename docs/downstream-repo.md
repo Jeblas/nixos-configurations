@@ -20,7 +20,7 @@ It does **not** yet export reusable `nixosModules.*` / `homeManagerModules.*`
 outputs, so a downstream flake imports the base's module files by path:
 
 ```nix
-"${base}/modules/nixos/hyprland-desktop.nix"
+"${base}/modules/nixos/desktop-hyprland.nix"
 ```
 
 Those files use relative `imports`, so all of the base's layers resolve inside
@@ -47,7 +47,7 @@ are deliberately small, so a downstream host picks one item from each row:
 
 | Building block | Path (relative to `${base}/`) | Pulled in by |
 |----------------|-------------------------------|--------------|
-| **Software image** — pick exactly one | `modules/nixos/base.nix` (headless), `desktop-linux.nix` (X11 + sound + power + fonts), `hyprland-desktop.nix` (compositor + greetd), `plasma-desktop.nix` (Plasma 6) | you list the one you want; it imports the layers below it |
+| **Software image** — pick exactly one | `modules/nixos/base.nix` (headless), `desktop-linux.nix` (X11 + sound + power + fonts), `desktop-hyprland.nix` (compositor + greetd), `desktop-plasma.nix` (Plasma 6) | you list the one you want; it imports the layers below it |
 | Root NixOS settings | `modules/nixos/{networking,localization,nix,nixpkgs}.nix` | `base.nix` |
 | Home Manager wiring + base layer | `modules/home-manager/nixos.nix`, `modules/home-manager/base.nix` | `base.nix` |
 | Accounts | `modules/nixos/users.nix` | you list it, plus a `{ hostUsers = [ ... ]; }` module |
@@ -62,15 +62,15 @@ The image modules are layered, so importing the deepest one pulls in everything
 above it:
 
 ```
-hyprland-desktop.nix ─┐
-plasma-desktop.nix  ──┼──> desktop-linux.nix ──> base.nix ──> { networking, localization, nix, nixpkgs, ssh, avahi, podman, home-manager/nixos, homeLayers = [ base ] }
+desktop-hyprland.nix ─┐
+desktop-plasma.nix  ──┼──> desktop-linux.nix ──> base.nix ──> { networking, localization, nix, nixpkgs, ssh, avahi, podman, home-manager/nixos, homeLayers = [ base ] }
                       │                      └──> { power, sound, homeLayers = [ desktop-linux ] }
                       └──> homeLayers = [ hyprland-desktop ]   (or [ plasma ])
 ```
 
 Import only the deepest image you need: importing `base.nix` or
 `desktop-linux.nix` again is harmless (the module system deduplicates by file)
-but redundant. Do not combine `hyprland-desktop.nix` with `plasma-desktop.nix` —
+but redundant. Do not combine `desktop-hyprland.nix` with `desktop-plasma.nix` —
 both configure the display/session stack.
 
 ### Full example: a work laptop assembled from those blocks
@@ -110,7 +110,7 @@ both configure the display/session stack.
 
         modules = commonModules ++ [
           # 1. Software image (choose one). Replaces the base's ./modules/nixos/...
-          "${base}/modules/nixos/hyprland-desktop.nix"
+          "${base}/modules/nixos/desktop-hyprland.nix"
 
           # 2. Users: accounts from lib/users.nix, homeLayers bound to them.
           "${base}/modules/nixos/users.nix"
@@ -208,7 +208,7 @@ pieces.
         home-manager.nixosModules.home-manager
 
         # Shared base config — import files from the base flake source.
-        "${base}/modules/nixos/hyprland-desktop.nix" # or plasma-desktop.nix
+        "${base}/modules/nixos/desktop-hyprland.nix" # or desktop-plasma.nix
         "${base}/modules/nixos/users.nix"
         { hostUsers = [ "jeblas" ]; }
 

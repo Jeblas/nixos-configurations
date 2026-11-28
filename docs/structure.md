@@ -19,7 +19,7 @@ Every `nixosConfiguration` answers three orthogonal questions, all expressed
 in `flake.nix`:
 
 1. **Which software image?** — an entry from `modules/nixos/`
-   (`base`, `desktop-linux`, `hyprland-desktop`, `plasma-desktop`)
+   (`base`, `desktop-linux`, `desktop-hyprland`, `desktop-plasma`)
 2. **Which hardware?** — a host from `hosts/` plus shared `devices/`
 3. **Which users are active?** — `hostUsers`, selected from the registry in
    `lib/users.nix`
@@ -30,7 +30,7 @@ Everything else hangs off those three.
 tigris = nixpkgs.lib.nixosSystem {
   modules = commonModules ++ [
     ./hosts/tigris                          # hardware
-    ./modules/nixos/hyprland-desktop.nix    # software image
+    ./modules/nixos/desktop-hyprland.nix    # software image
     ./modules/nixos/users.nix               # account policy + hostUsers option
 
     { hostUsers = [ "jeblas" ]; }           # active users (first = primary)
@@ -49,7 +49,7 @@ tigris = nixpkgs.lib.nixosSystem {
 |------|------|-------|
 | `flake.nix` | Composition: hosts, `specialArgs`, active users; plus the standalone Home Manager profiles for Ubuntu/darwin | The only file that names images, hosts and users together |
 | `hosts/` | **Per-host composition roots** | `hosts/tigris` composes hardware files; `hosts/rpi2` and `hosts/rpi5` wrap their `nixos-hardware` modules; `hosts/framework13` uses the Framework AMD AI 300 module |
-| `modules/nixos/` | **NixOS image modules**, layered | `hyprland-desktop` → `desktop-linux` → `base`; `plasma-desktop` → `desktop-linux`; also holds reusable root settings (`networking`, `localization`, `nix`, `nixpkgs`, `sound`, `wireless`, `users`) |
+| `modules/nixos/` | **NixOS image modules**, layered | `desktop-hyprland` → `desktop-linux` → `base`; `desktop-plasma` → `desktop-linux`; also holds reusable root settings (`networking`, `localization`, `nix`, `nixpkgs`, `sound`, `wireless`, `users`) |
 | `modules/services/` | **Optional NixOS daemons** | `ssh`, `avahi`, `podman`, `power`, `printing`, `virtualization` |
 | `modules/home-manager/` | **Pure HM profile layers** | `nixos.nix` binds the layer list to `hostUsers`; `<layer>.nix` files are also imported directly by standalone `homeConfigurations` |
 | `modules/home-manager/programs/` | **Home Manager content** — pure HM attr sets (`programs.*`, `home.*`) | Imported by the layers in `modules/home-manager/` |
@@ -70,7 +70,7 @@ tigris = nixpkgs.lib.nixosSystem {
 
 ```
 flake.nix
-└── modules/nixos/hyprland-desktop.nix      # compositor, greetd, PAM, session tools
+└── modules/nixos/desktop-hyprland.nix      # compositor, greetd, PAM, session tools
     ├── homeLayers = [ ../home-manager/hyprland-desktop.nix ]
     ├── modules/nixos/desktop-linux.nix     # X11, apps, nix-ld, sound
     │   ├── modules/nixos/base.nix          # fonts, base packages, prompt
@@ -117,7 +117,7 @@ flake.nix                  { hostUsers = [ "jeblas" ]; }   # per host
 |---|---|
 | `modules/nixos/users.nix` | creating the accounts |
 | `modules/home-manager/nixos.nix` | `home-manager.users = genAttrs hostUsers …` — every selected user gets the layers listed in `homeLayers` |
-| `modules/nixos/hyprland-desktop.nix` | `head` = the greetd session user |
+| `modules/nixos/desktop-hyprland.nix` | `head` = the greetd session user |
 | `modules/services/virtualization.nix` | `head` = who gets the `libvirtd` group |
 | `modules/nixos/nix.nix` | `trusted-users` |
 
@@ -245,7 +245,7 @@ until a rebuild.
 → `SUPER+L` runs `hyprlock` (keybind in `configs/hypr/modules/binds.lua`). Its
 binary and Flexoki-themed `hyprlock.conf` come from
 `modules/home-manager/programs/hyprland.nix`; the NixOS PAM service it needs to
-accept a password is declared in `modules/nixos/hyprland-desktop.nix`.
+accept a password is declared in `modules/nixos/desktop-hyprland.nix`.
 `services.hypridle` in the same HM module also locks after 5 minutes and blanks
 the outputs 30 seconds later, waking them on activity.
 
@@ -294,6 +294,15 @@ grab it — `SUPER+Print` grabs the focused monitor, `SUPER+CTRL+Print` all
 monitors, and `SUPER+SHIFT+Print` the active window. `Escape` cancels the
 selection. No compositor restart is needed: `hyprctl reload` re-reads the Lua
 entry point and its modules.
+
+**Greetd login screen**
+→ `modules/nixos/desktop-hyprland.nix`. `tuigreet` keeps a host-neutral prompt
+(no greeting) with a wider, padded layout, the date/time, a remembered username
+and the user menu. The menu is limited to the UID range of this host's
+`hostUsers`, so Nix build users (`nixbld1..`, uid 30001+) stay hidden. Its ANSI
+colors approximate the Flexoki dark palette; the Linux virtual console cannot
+render the exact hex colors from `lib/theme.nix`. Preview a theme from a normal
+terminal with `tuigreet --mock`.
 
 **Add an optional service to one host**
 → `modules/services/<name>.nix`, add it to that host's module list in
