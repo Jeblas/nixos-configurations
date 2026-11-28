@@ -2,7 +2,7 @@
 # Linux-only desktop configuration (GTK, qt6ct, wallpapers).
 #
 # Pure HM module — see home-manager/base.nix.
-{ pkgs, ... }:
+{ pkgs, config, ... }:
 {
   imports = [
     ./desktop-base.nix
@@ -16,5 +16,8 @@
     };
   };
 
-  home.packages = import ../packages/desktop-linux.nix { inherit pkgs; };
+  home.packages = import ../packages/desktop-linux.nix {
+    inherit pkgs;
+    excludedPackages = config.desktopPackageExcludes;
+  };
 }

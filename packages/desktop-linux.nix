@@ -4,12 +4,14 @@
 #
 # Sourced by home-manager/desktop-linux.nix, which the standalone Ubuntu image
 # and the NixOS desktop hosts both use.
-{ pkgs, ... }:
-
-with pkgs;[
+{ pkgs, excludedPackages ? [ ], ... }:
+let
+  packages = with pkgs; [
     disktree
     nautilus
     feh
     lsof
     usbutils
-]
+  ];
+in
+builtins.filter (p: !(builtins.elem p.pname excludedPackages)) packages

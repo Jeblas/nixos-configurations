@@ -4,31 +4,33 @@
 # deliberately absent — git, neovim, opencode and tmux come from their modules
 # in settings/programs/base.nix, and listing them here as well would put them
 # in home.packages twice.
-{ pkgs, ... }:
-
-with pkgs; [
-  bat
-  btop
-  curl
-  # eza
-  fastfetch
-  fd
-  fzf
-  htop
-  lazydocker
-  lazygit
-  less
-  nnn
-  p7zip
-  picocom
-  # ripgrep
-  simple-http-server
-  # starship
-  # tailscale
-  tree
-  unzip
-  wget
-  which
-  zip
-  # zoxide
-]
+{ pkgs, excludedPackages ? [ ], ... }:
+let
+  packages = with pkgs; [
+    bat
+    btop
+    curl
+    # eza
+    fastfetch
+    fd
+    fzf
+    htop
+    lazydocker
+    lazygit
+    less
+    nnn
+    p7zip
+    picocom
+    # ripgrep
+    simple-http-server
+    # starship
+    # tailscale
+    tree
+    unzip
+    wget
+    which
+    zip
+    # zoxide
+  ];
+in
+builtins.filter (p: !(builtins.elem p.pname excludedPackages)) packages

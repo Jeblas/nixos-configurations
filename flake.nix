@@ -45,7 +45,7 @@
             # settings/programs/{base,desktop}.nix, packages/{common,desktop}.nix
             # and home.stateVersion.
             ./home-manager/desktop-base.nix
-            ({ pkgs, ... }: {
+            ({ pkgs, config, ... }: {
               home = {
                 username = primaryUser;
                 homeDirectory = "/Users/${primaryUser}";
@@ -56,7 +56,10 @@
               nixpkgs.config.allowUnfree = true;
               # The layer already contributes packages/common.nix, so this is
               # only the macOS-specific extras on top of it.
-              home.packages = import ./packages/darwin.nix { inherit pkgs; };
+              home.packages = import ./packages/darwin.nix {
+                inherit pkgs;
+                excludedPackages = config.desktopPackageExcludes;
+              };
             })
           ];
         };
@@ -79,6 +82,9 @@
               # (programs.vscode) are unfree; NixOS hosts get this from
               # settings/nixpkgs.nix instead.
               nixpkgs.config.allowUnfree = true;
+              # Per-profile package exclusions use pnames from packages/*.nix.
+              # For example, `desktopPackageExcludes = [ "brave" ];` drops
+              # Brave from this Ubuntu profile only.
             }
           ];
         };
