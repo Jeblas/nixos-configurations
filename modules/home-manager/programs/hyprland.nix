@@ -493,12 +493,10 @@ in
       ipc = "on";
       wallpaper = [
         {
-          monitor = "DP-1";
-          path = "${config.home.homeDirectory}/Pictures/Wallpapers/Mountain.png";
-          fit_mode = "cover";
-        }
-        {
-          monitor = "DP-2";
+          # Empty monitor is hyprpaper's fallback: it applies to every output,
+          # including a TV/HDMI port that is not named here. One image for all
+          # monitors, without hardcoding DP-1/DP-2.
+          monitor = "";
           path = "${config.home.homeDirectory}/Pictures/Wallpapers/Mountain.png";
           fit_mode = "cover";
         }
