@@ -121,6 +121,21 @@
           ];
         };
 
+        # Framework Laptop 13, AMD Ryzen AI 300 series.
+        framework13 = nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          specialArgs = { nixpkgsSrc = nixpkgs; inherit nixos-hardware; hostName = "framework"; };
+
+          modules = commonModules ++ [
+            ./hosts/framework13
+            ./modules/nixos/hyprland-desktop.nix
+            ./modules/nixos/users.nix
+
+            # Users from lib/users.nix present on this host.
+            { hostUsers = [ "jeblas" ]; }
+          ];
+        };
+
         rpi2 = nixpkgs.lib.nixosSystem {
           specialArgs = { nixpkgsSrc = nixpkgs; inherit nixos-hardware; hostName = "rpi2"; };
           system = "armv7l-linux";
