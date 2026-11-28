@@ -46,8 +46,8 @@
           };
           modules = [
             # Profile layer: the desktop layer, which chains down to base —
-            # settings/programs/{base,desktop}.nix, packages/{common,desktop}.nix
-            # and home.stateVersion.
+            # settings/programs/{base,desktop}.nix,
+            # home-manager/packages/{common,desktop}.nix and home.stateVersion.
             ./home-manager/desktop-base.nix
             ({ pkgs, config, ... }: {
               home = {
@@ -58,11 +58,11 @@
               # (programs.vscode) are unfree; the pkgs import above sets this
               # too, but keep it here so the module is self-contained.
               nixpkgs.config.allowUnfree = true;
-              # The layer already contributes packages/common.nix, so this is
-              # only the macOS-specific extras on top of it.
-              home.packages = import ./packages/darwin.nix {
+              # The layer already contributes home-manager/packages/common.nix,
+              # so this is only the macOS-specific extras on top of it.
+              home.packages = import ./home-manager/packages/darwin.nix {
                 inherit pkgs;
-                excludedPackages = config.desktopPackageExcludes;
+                excludedPackages = config.myConfig.desktopPackageExcludes;
               };
             })
           ];
@@ -78,8 +78,8 @@
           modules = [
             # Profile layer: the Linux desktop layer, which chains down through
             # desktop-base to base — settings/programs/{base,desktop,desktop-linux}.nix,
-            # packages/{common,desktop,desktop-linux}.nix, the wallpapers and
-            # home.stateVersion.
+            # home-manager/packages/{common,desktop,desktop-linux}.nix, the
+            # wallpapers and home.stateVersion.
             ./home-manager/desktop-linux.nix
             {
               home = {
@@ -90,9 +90,10 @@
               # (programs.vscode) are unfree; the pkgs import above sets this
               # too, but keep it here so the module is self-contained.
               nixpkgs.config.allowUnfree = true;
-              # Per-profile package exclusions use pnames from packages/*.nix.
-              # For example, `desktopPackageExcludes = [ "brave" ];` drops
-              # Brave from this Ubuntu profile only.
+              # Per-profile package exclusions use pnames from
+              # home-manager/packages/*.nix. For example,
+              # `myConfig.desktopPackageExcludes = [ "brave" ];` drops Brave
+              # from this Ubuntu profile only.
             }
           ];
         };

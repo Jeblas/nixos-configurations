@@ -13,7 +13,8 @@ in
 {
   # Applications that support declarative config. Enabling the module both
   # configures the app and puts its package in home.packages, which is why
-  # ghostty, mpv and vscode are not listed in packages/desktop.nix.
+  # ghostty, mpv and vscode are not listed in
+  # home-manager/packages/desktop.nix.
 
   # Ghostty is the terminal bound in configs/hypr/hyprland.lua. Both Flexoki
   # variants are declared so `theme = light:…,dark:…` can follow the desktop's

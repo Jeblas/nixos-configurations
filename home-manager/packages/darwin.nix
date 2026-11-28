@@ -1,6 +1,7 @@
-# macOS-specific additions to packages/common.nix.
+# macOS-specific additions to home-manager/packages/common.nix.
 #
-# Extras only: home-manager/base.nix already contributes packages/common.nix
+# Extras only: home-manager/base.nix already contributes
+# home-manager/packages/common.nix
 # to the profile, so repeating it here would put every common package into
 # home.packages twice.
 { pkgs, excludedPackages ? [ ], ... }:

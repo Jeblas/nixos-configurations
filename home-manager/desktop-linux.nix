@@ -16,8 +16,8 @@
     };
   };
 
-  home.packages = import ../packages/desktop-linux.nix {
+  home.packages = import ./packages/desktop-linux.nix {
     inherit pkgs;
-    excludedPackages = config.desktopPackageExcludes;
+    excludedPackages = config.myConfig.desktopPackageExcludes;
   };
 }

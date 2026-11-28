@@ -11,8 +11,8 @@
     ../settings/programs/desktop.nix
   ];
 
-  home.packages = import ../packages/desktop.nix {
+  home.packages = import ./packages/desktop.nix {
     inherit pkgs;
-    excludedPackages = config.desktopPackageExcludes;
+    excludedPackages = config.myConfig.desktopPackageExcludes;
   };
 }

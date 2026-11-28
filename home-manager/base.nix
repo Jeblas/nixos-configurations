@@ -14,12 +14,12 @@
 #   settings/programs/hyprland.nix  - added by home-manager/hyprland-desktop.nix
 { pkgs, lib, config, ... }:
 {
-  options.desktopPackageExcludes = lib.mkOption {
+  options.myConfig.desktopPackageExcludes = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ ];
     description = ''
-      Package pnames to omit from the lists in packages/*.nix for this
-      profile. Set it in a homeConfiguration or host module, e.g.
+      Package pnames to omit from the lists in home-manager/packages/*.nix
+      for this profile. Set it in a homeConfiguration or host module, e.g.
       [ "brave" ].
     '';
   };
@@ -32,9 +32,9 @@
     # Keep this in sync with the release you first activated Home Manager with.
     home.stateVersion = "26.11";
 
-    home.packages = import ../packages/common.nix {
+    home.packages = import ./packages/common.nix {
       inherit pkgs;
-      excludedPackages = config.desktopPackageExcludes;
+      excludedPackages = config.myConfig.desktopPackageExcludes;
     };
   };
 }

@@ -4,7 +4,7 @@
 #
 # Cross-platform: sourced by home-manager/desktop-base.nix, so everything here
 # has to evaluate on macOS too. Linux-only apps live in
-# packages/desktop-linux.nix.
+# home-manager/packages/desktop-linux.nix.
 { pkgs, excludedPackages ? [ ], ... }:
 let
   packages = with pkgs; [
