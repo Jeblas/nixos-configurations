@@ -11,6 +11,42 @@ in
     historyControl = [ "ignoredups" "ignorespace" ];
     initExtra = ''
       PS1="\[\e[36m\]\u@\H\[\e[m\] | \d -- \A\n[\w]\$ "
+
+      compress() {
+        local target="''${1:-}"
+        if [[ -z "$target" ]]; then
+          printf 'usage: compress <path>\n' >&2
+          return 2
+        fi
+        if [[ ! -e "$target" ]]; then
+          printf 'compress: no such file or directory: %s\n' "$target" >&2
+          return 1
+        fi
+
+        local archive="$target.tar.gz"
+        if [[ -e "$archive" ]]; then
+          printf 'compress: %s already exists\n' "$archive" >&2
+          return 1
+        fi
+
+        tar -czvf "$archive" -C "$(dirname -- "$target")" "$(basename -- "$target")"
+      }
+
+      decompress() {
+        local archive="''${1:-}"
+        if [[ -z "$archive" ]]; then
+          printf 'usage: decompress <archive.tar.gz>\n' >&2
+          return 2
+        fi
+        if [[ ! -f "$archive" ]]; then
+          printf 'decompress: no such file: %s\n' "$archive" >&2
+          return 1
+        fi
+
+        # The archive stores the top-level path, so extract next to the
+        # archive rather than into a new directory named after it.
+        tar -xzvf "$archive" -C "$(dirname -- "$archive")"
+      }
     '';
     shellOptions = [
       "histappend"
@@ -30,8 +66,6 @@ in
       ".." = "cd ..";
       n = "nnn";
       neofetch = "fastfetch";
-      compress = "tar -czvf";
-      decompress = "tar -xzvf";
     };
   };
 
