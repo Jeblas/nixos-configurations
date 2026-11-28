@@ -3,9 +3,13 @@
 This document explains how the pieces of this flake fit together: what each
 directory owns, how a host is composed, and where to make common changes.
 
-Companion documents: [ubuntu-profile.md](ubuntu-profile.md) (standalone Home
-Manager profiles for Ubuntu/macOS), `applications.md` at the repo root (an
-inventory of installed applications).
+Companion documents: [adding-packages.md](adding-packages.md) (GitHub sources,
+overlays, and upstream flake inputs), [downstream-repo.md](downstream-repo.md)
+(using this repo as a base for private/work machines),
+[framework13.md](framework13.md) (first-time Framework 13 setup with LUKS2),
+[ubuntu-profile.md](ubuntu-profile.md) (standalone Home Manager profiles for
+Ubuntu/macOS), `applications.md` at the repo root (an inventory of installed
+applications).
 
 ---
 
@@ -44,19 +48,19 @@ tigris = nixpkgs.lib.nixosSystem {
 | Path | Owns | Notes |
 |------|------|-------|
 | `flake.nix` | Composition: hosts, `specialArgs`, active users; plus the standalone Home Manager profiles for Ubuntu/darwin | The only file that names images, hosts and users together |
-| `hosts/` | **Per-host composition roots** | `hosts/tigris/default.nix` composes hardware files; `hosts/rpi2` and `hosts/rpi5` wrap their `nixos-hardware` modules |
+| `hosts/` | **Per-host composition roots** | `hosts/tigris` composes hardware files; `hosts/rpi2` and `hosts/rpi5` wrap their `nixos-hardware` modules; `hosts/framework13` uses the Framework AMD AI 300 module |
 | `modules/nixos/` | **NixOS image modules**, layered | `hyprland-desktop` → `desktop-linux` → `base`; `plasma-desktop` → `desktop-linux`; also holds reusable root settings (`networking`, `localization`, `nix`, `nixpkgs`, `sound`, `wireless`, `users`) |
 | `modules/services/` | **Optional NixOS daemons** | `ssh`, `avahi`, `podman`, `power`, `printing`, `virtualization` |
 | `modules/home-manager/` | **Pure HM profile layers** | `nixos.nix` binds the layer list to `hostUsers`; `<layer>.nix` files are also imported directly by standalone `homeConfigurations` |
 | `modules/home-manager/programs/` | **Home Manager content** — pure HM attr sets (`programs.*`, `home.*`) | Imported by the layers in `modules/home-manager/` |
 | `home-manager/packages/` | **Package lists** reused across HM layers and standalone `homeConfigurations` | `common`, `desktop`, `desktop-linux`, `darwin` (macOS extras, added on top of `common`) |
-| `devices/` | **Device layer** shared between hosts | `cpu/` (generic `intel.nix` + model `i9-7900x.nix`), `gpu/nvidia.nix`, `bluetooth.nix`, `laptop.nix` (lid/suspend, NetworkManager, thermald, fwupd) |
+| `devices/` | **Device layer** shared between hosts | `cpu/` (generic `intel.nix` + model `i9-7900x.nix`), `gpu/nvidia.nix`, `bluetooth.nix`, `laptop.nix` (vendor-neutral lid/suspend, NetworkManager, fwupd), `laptop-intel.nix` (thermald + Intel S3 default) |
 | `lib/` | **Pure data imported everywhere** | `theme.nix` (Flexoki colors + fonts), `users.nix` (user registry) |
 | `pkgs/` | **Custom derivations and config-bound shell wrappers** | `<name>/default.nix` for applications, `wrappers/` for scripts, `overlay.nix` exposes built packages as `pkgs.<name>` |
 | `configs/` | **Non-Nix dotfiles** | Hyprland's Lua entry point and modules, installed by `modules/home-manager/programs/hyprland.nix` |
 | `docs/` | This documentation | |
 | `build.sh` | `nixos-rebuild switch --flake .#tigris` | |
-| `bootstrap-macos.sh` | Fresh Mac: installs Nix + the Home Manager CLI, clones the repo, activates `homeConfigurations.jeblas-macos` | Idempotent; re-run to resume |
+| `scripts/bootstrap-macos.sh` | Fresh Mac: installs Nix + the Home Manager CLI, clones the repo, activates `homeConfigurations.jeblas-macos` | Idempotent; re-run to resume |
 
 ---
 
@@ -173,6 +177,8 @@ and standalone `homeConfigurations`. Each application folder owns its own
 source pin; the Flexoki package also carries the qt6ct palette so the module
 does not need the raw checkout. Omarchy's Signed PDF app is in `pkgs/signed`
 and is listed in `home-manager/packages/desktop-linux.nix`.
+For packages fetched from GitHub — including upstream flakes with their own
+overlays — see [adding-packages.md](adding-packages.md).
 
 **Exclude a package from one profile**
 → Set `myConfig.desktopPackageExcludes` in that profile's module in `flake.nix`
@@ -182,6 +188,15 @@ imported, so this does not force the whole `home.packages` list.
 
 **Add a system-wide package (all users / before login)**
 → `environment.systemPackages` in the relevant `modules/nixos/<image>.nix`.
+For work-only packages that must stay private, see
+[downstream-repo.md](downstream-repo.md).
+
+**Build on top of this repo from another repo**
+→ Follow [downstream-repo.md](downstream-repo.md), especially
+[Composing a nixosConfiguration from the building blocks](downstream-repo.md#composing-a-nixosconfiguration-from-the-building-blocks):
+a private flake inputs this repo, imports its NixOS/HM module files by path,
+passes the expected `specialArgs`, and layers work-only overlays/packages on
+top. This keeps private repos and tokens out of the public base.
 
 **Add declarative config for a program**
 → a `modules/home-manager/programs/<name>.nix` module, imported from the
@@ -244,8 +259,10 @@ location to keep in sync.
 → `modules/services/power.nix` is in every Linux desktop image (upower +
 power-profiles-daemon). A laptop additionally imports `devices/laptop.nix`
 from its host composition root: lid/power-button handling goes through
-`services.logind.settings.Login.*`, with `mem_sleep_default=deep` for Intel S3
-and optional `boot.resumeDevice` for hibernation. Only one governor backend
+`services.logind.settings.Login.*`, with optional `boot.resumeDevice` for
+hibernation. Intel laptops also import `devices/laptop-intel.nix` for thermald
+and `mem_sleep_default=deep`; AMD laptops such as `framework13` rely on the
+`nixos-hardware` AMD module instead. Only one governor backend
 (power-profiles-daemon / tlp / auto-cpufreq / tuned) may be enabled per host.
 
 **Waybar power, battery and Bluetooth modules**

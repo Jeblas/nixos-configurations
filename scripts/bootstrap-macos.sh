@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Bootstrap a macOS laptop: Nix -> Home Manager -> the jeblas-macos image.
 #
-#   ./bootstrap-macos.sh
+#   ./scripts/bootstrap-macos.sh
 #
 # Safe to re-run: every step checks whether it already happened, so an
 # interrupted run just picks up where it left off.
 #
-# Override the checkout location with REPO_DIR=/path/to/repo ./bootstrap-macos.sh
+# Override the checkout location with REPO_DIR=/path/to/repo ./scripts/bootstrap-macos.sh
 set -euo pipefail
 
 IMAGE="jeblas-macos"
