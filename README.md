@@ -144,9 +144,6 @@ New `.nix` files must be visible to git before Nix can evaluate them:
   base for private/work machines
 - [`docs/framework13.md`](docs/framework13.md) — first-time Framework 13 setup
   with LUKS2
-- [`docs/ubuntu-profile.md`](docs/ubuntu-profile.md) — non-NixOS profile notes
-- [`applications.md`](applications.md) — application inventory
-- [`TODO.md`](TODO.md) — remaining work
 
 ## License
 
