@@ -62,6 +62,11 @@ in
       theme = {
         mode = "dark";
       };
+      # Built-in "done" notifications go through the desktop notification
+      # daemon (mako in the Hyprland profile).
+      attention = {
+        notifications = true;
+      };
     };
   };
 

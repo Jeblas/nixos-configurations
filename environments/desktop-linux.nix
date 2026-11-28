@@ -2,6 +2,7 @@
 {
   imports = [
     ./base.nix
+    ../settings/services/power.nix
     ../settings/sound.nix # TODO config may be dependent on hardware devices
   ];
 
@@ -16,6 +17,10 @@
   };
 
   security.polkit.enable = true;
+
+  # Don't let a stuck desktop app scope hold shutdown for systemd's 90s
+  # default (as the opencode scope did on 2026-11-28).
+  systemd.settings.Manager.DefaultTimeoutStopSec = "20s";
 
   # Fixes remote VSCode server and allows for VSCode extensions
   programs.nix-ld.enable = true;

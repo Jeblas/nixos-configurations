@@ -30,7 +30,7 @@ in
     settings = {
       font-family = theme.font.mono;
       font-size = theme.font.size.terminal;
-      background-opacity = 0.95;
+      background-opacity = 1.0; # fully opaque; no see-through terminal
       theme = "light:flexoki-light,dark:flexoki-dark";
     };
     themes = {
@@ -91,8 +91,15 @@ in
         })
       ];
       userSettings = {
-        # Dark variant carrying the blue accent used by waybar/wofi/mako.
-        "workbench.colorTheme" = "Flexoki Dark Blue";
+        # VS Code on Windows/macOS can follow the OS scheme itself. Linux does
+        # not implement window.autoDetectColorScheme, so flexoki-toggle writes
+        # workbench.colorTheme directly into this mutable settings file (VS Code
+        # reloads it live); the initial dark choice is applied at session start
+        # by the same script. Leaving colorTheme out of the static settings
+        # means a rebuild does not undo a runtime toggle.
+        "window.autoDetectColorScheme" = true;
+        "workbench.preferredDarkColorTheme" = "Flexoki Dark Blue";
+        "workbench.preferredLightColorTheme" = "Flexoki Light Blue";
         "editor.fontFamily" = theme.font.mono;
         "editor.fontSize" = theme.font.size.editor;
         "terminal.integrated.fontFamily" = theme.font.mono;

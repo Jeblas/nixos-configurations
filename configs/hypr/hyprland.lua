@@ -160,12 +160,14 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
 
     -- The session bus is up now: re-read the stored preference (the
-    -- parse-time read may have failed) and publish it for GTK/Ghostty —
-    -- first login normalizes an unset preference to dark.
+    -- parse-time read may have failed) and publish it for GTK/Ghostty/VS Code —
+    -- first login normalizes an unset preference to dark. flexoki-toggle
+    -- seeds VS Code's theme too; --no-reload avoids reloading the config from
+    -- inside its own startup event.
     local mode = detect_mode()
     if mode ~= current_mode then apply_theme(mode) end
-    local scheme = (current_mode == "dark") and "prefer-dark" or "prefer-light"
-    hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme '" .. scheme .. "'")
+    local scheme = (current_mode == "dark") and "dark" or "light"
+    hl.exec_cmd("flexoki-toggle " .. scheme .. " --no-reload")
 
     -- Guarded: if this handler ever runs again (config reload), don't stack
     -- a second bar / second udiskie on top of the running ones.
@@ -354,6 +356,7 @@ hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
 local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close())
 -- closeWindowBind:set_enabled(false)
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprlock"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
@@ -375,9 +378,10 @@ for i = 1, 10 do
     hl.bind(mainMod .. " + SHIFT + " .. key,     hl.dsp.window.move({ workspace = i }))
 end
 
--- Example special workspace (scratchpad)
-hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+-- Example special workspace (scratchpad). The "send here" bind moved off
+-- SHIFT+S so that combo can grab the screen (see SCREENSHOTS below).
+-- hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
+-- hl.bind(mainMod .. " + CTRL + S",  hl.dsp.window.move({ workspace = "special:magic" }))
 
 -- Scroll through existing workspaces with mainMod + scroll
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
@@ -400,6 +404,20 @@ hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       { locked = tr
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
+
+
+----------------------
+---- SCREENSHOTS ----
+----------------------
+
+-- SUPER+SHIFT+S snips a region: drag to draw it, click a window to grab that
+-- window, or click empty space for the whole monitor. The result is copied to
+-- the clipboard and saved to ~/Pictures/Screenshots (hypr-screenshot wrapper
+-- in settings/programs/hyprland.nix). Escape cancels the selection.
+hl.bind(mainMod .. " + SHIFT + S",  hl.dsp.exec_cmd("hypr-screenshot area"))
+hl.bind("SUPER + Print",            hl.dsp.exec_cmd("hypr-screenshot output")) -- focused monitor
+hl.bind("SUPER + CTRL + Print",     hl.dsp.exec_cmd("hypr-screenshot screen")) -- all monitors
+hl.bind("SUPER + SHIFT + Print",    hl.dsp.exec_cmd("hypr-screenshot active")) -- active window
 
 
 --------------------------------

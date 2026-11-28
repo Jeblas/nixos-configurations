@@ -1,19 +1,22 @@
 { config, pkgs, lib, ... }:
 let
-  # Atlanta, Georgia (33.7490 N, 84.3880 W)
-  location = {
-    latitude = 33.7490;
-    longitude = -84.3880;
-  };
-
   theme = import ../theme/flexoki.nix;
+
+  # hyprlock wants rgba(rrggbbaa), while the palette stores #rrggbb.
+  hyprColor = color: alpha: "rgba(${builtins.substring 1 6 color}${alpha})";
+
+  # VS Code's mutable user settings. programs.vscode writes this file on
+  # activation; jq edits below survive rebuilds (HM merges static settings on
+  # top, and workbench.colorTheme is deliberately not declared statically).
+  vscodeSettings = "${config.home.homeDirectory}/.config/Code/User/settings.json";
 
   # One command behind every way into the toggle (keybind, waybar, wofi):
   # flip the GNOME color-scheme preference and reload Hyprland, whose config
   # re-reads it and re-applies borders/shadow (configs/hypr/hyprland.lua).
-  # An optional first argument forces a mode instead of toggling.
+  # An optional first argument forces a mode instead of toggling; a second
+  # argument of --no-reload is used by the session-start hook.
   flexoki-toggle = pkgs.writeShellScriptBin "flexoki-toggle" ''
-    export PATH="${lib.makeBinPath [ pkgs.glib pkgs.hyprland ]}:$PATH"
+    export PATH="${lib.makeBinPath [ pkgs.glib pkgs.hyprland pkgs.jq pkgs.coreutils ]}:$PATH"
 
     schema=org.gnome.desktop.interface
     case "''${1:-}" in
@@ -31,9 +34,28 @@ let
 
     gsettings set "$schema" color-scheme "$next"
 
+    # VS Code on Linux does not implement window.autoDetectColorScheme, so
+    # mirror the preference into its mutable settings.json. VS Code watches
+    # that file and applies the theme in already-open windows.
+    vscode_theme="Flexoki Dark Blue"
+    if [ "$next" = "prefer-light" ]; then
+      vscode_theme="Flexoki Light Blue"
+    fi
+    if [ -f "${vscodeSettings}" ]; then
+      tmp="$(mktemp "${vscodeSettings}.XXXXXX")"
+      if jq --arg theme "$vscode_theme" \
+          '."workbench.colorTheme" = $theme' "${vscodeSettings}" > "$tmp"; then
+        mv "$tmp" "${vscodeSettings}"
+      else
+        rm -f "$tmp"
+      fi
+    fi
+
     # Re-run hyprland.lua so apply_theme() picks the new mode up (no-op
     # outside a session, e.g. when called from a launcher during tests).
-    hyprctl reload >/dev/null 2>&1 || true
+    if [ "''${2:-}" != "--no-reload" ]; then
+      hyprctl reload >/dev/null 2>&1 || true
+    fi
 
     # NOTE: do not signal waybar from here to refresh its icon. A bar started
     # before a config that declares `signal` has no handler for that realtime
@@ -51,6 +73,53 @@ let
     else
       echo '{"text": "🌙", "tooltip": "Flexoki dark — click for light"}'
     fi
+  '';
+
+  # Power menu behind the Waybar `custom/power` button. Uses the same wofi
+  # dmenu as the launcher; systemctl needs systemd, hyprlock needs hyprland.
+  powerMenu = pkgs.writeShellScriptBin "hypr-power-menu" ''
+    export PATH="${lib.makeBinPath [ pkgs.wofi pkgs.systemd pkgs.hyprland ]}:$PATH"
+
+    choice="$(printf 'Lock\nSuspend\nHibernate\nReboot\nShutdown\n' \
+      | wofi --dmenu --prompt 'Power')" || exit 0
+
+    case "$choice" in
+      Lock)     hyprlock ;;
+      Suspend)  systemctl suspend ;;
+      Hibernate) systemctl hibernate ;;
+      Reboot)   systemctl reboot ;;
+      Shutdown) systemctl poweroff ;;
+    esac
+  '';
+
+  # Screenshots and the snipping overlay. grimblast glues together grim,
+  # slurp, hyprpicker and wl-copy: `--freeze` holds the image still while you
+  # drag (or click a window to snap it), and `copysave` puts the PNG on the
+  # clipboard *and* in ~/Pictures/Screenshots. mako shows the notification.
+  # SLURP_ARGS keeps the selection UI on the Flexoki palette.
+  screenshot = pkgs.writeShellScriptBin "hypr-screenshot" ''
+    export PATH="${lib.makeBinPath [ pkgs.grimblast pkgs.coreutils ]}:$PATH"
+    export XDG_SCREENSHOTS_DIR="${config.home.homeDirectory}/Pictures/Screenshots"
+    mkdir -p "$XDG_SCREENSHOTS_DIR"
+
+    # slurp: dim the screen, cyan fill, blue border, live dimensions.
+    export SLURP_ARGS="-d -b ${theme.black}cc -s ${theme.cyan."400"}22 -c ${theme.blue."400"} -w 2"
+
+    target="''${1:-area}"
+    case "$target" in
+      area | screen | output | active) ;;
+      *)
+        echo "usage: hypr-screenshot [area|screen|output|active]" >&2
+        exit 2
+        ;;
+    esac
+
+    # Only the snipping overlay needs a frozen frame; the fixed targets would
+    # otherwise capture hyprpicker's own overlay.
+    if [ "$target" = area ]; then
+      exec grimblast --notify --freeze copysave area
+    fi
+    exec grimblast --notify copysave "$target"
   '';
 in
 {
@@ -75,6 +144,10 @@ in
   home.packages = [
     flexoki-toggle
     flexoki-theme-status
+    powerMenu
+    screenshot
+    pkgs.grimblast # grim + slurp + wl-copy, wrapped by hypr-screenshot
+    pkgs.libnotify # notify-send, used by the battery module's low-battery events
   ];
 
 
@@ -142,12 +215,15 @@ in
           "idle_inhibitor"
           "pulseaudio"
           "network"
-          "power-profiles-daemon"
+          "bluetooth"
           "cpu"
           "memory"
           "temperature"
+          "battery"
+          "power-profiles-daemon"
           "keyboard-state"
           "custom/theme"
+          "custom/power"
           "clock"
           "tray"
         ];
@@ -162,6 +238,46 @@ in
           # in flexoki-toggle).
           interval = 10;
           on-click = "${flexoki-toggle}/bin/flexoki-toggle";
+        };
+
+        "custom/power" = {
+          format = "⏻";
+          tooltip-format = "Power: lock / suspend / hibernate / reboot / shutdown";
+          on-click = "${powerMenu}/bin/hypr-power-menu";
+        };
+
+        # Waybar hides this module entirely when there is no battery, so it is
+        # safe to keep in the shared config for desktop hosts too.
+        "battery" = {
+          states = {
+            warning = 30;
+            critical = 15;
+          };
+          interval = 30;
+          format = "{capacity}% {icon}";
+          format-charging = "{capacity}% ";
+          format-full = "";
+          format-icons = [ "" "" "" "" "" ];
+          tooltip-format = "{timeTo} · {power} W\nHealth: {health}% · {cycles} cycles";
+          events = {
+            "on-discharging-warning" = "${pkgs.libnotify}/bin/notify-send -u normal 'Battery low'";
+            "on-discharging-critical" = "${pkgs.libnotify}/bin/notify-send -u critical 'Battery critical'";
+          };
+        };
+
+        # bluetoothd is always on (devices/bluetooth.nix); the module tracks
+        # connections and opens blueman-manager on click for pairing.
+        "bluetooth" = {
+          format = " {status}";
+          format-off = "";
+          format-on = "";
+          format-connected = " {num_connections}";
+          format-disabled = "";
+          format-no-controller = "";
+          tooltip-format = "{controller_alias} ({controller_address})";
+          tooltip-format-connected = "{controller_alias}\n{device_enumerate}";
+          tooltip-format-enumerate-connected = "{device_alias}";
+          on-click = "${pkgs.blueman}/bin/blueman-manager";
         };
 
         "hyprland/mode" = {
@@ -311,12 +427,15 @@ in
       #memory,
       #temperature,
       #network,
+      #bluetooth,
+      #battery,
       #pulseaudio,
       #tray,
       #idle_inhibitor,
       #privacy,
       #keyboard-state,
-      #power-profiles-daemon {
+      #power-profiles-daemon,
+      #custom-power {
         padding: 0 8px;
       }
 
@@ -348,15 +467,96 @@ in
     };
   };
 
-  # Night mode / blue-light filter. Manual coordinates avoid needing geoclue.
-  services.gammastep = {
+  # Lock screen. Home Manager installs the binary and writes hyprlock.conf;
+  # environments/hyprland-desktop.nix registers the matching NixOS PAM service,
+  # without which the password can never be checked.
+  programs.hyprlock = {
     enable = true;
-    inherit (location) latitude longitude;
-    temperature = {
-      day = 6500;
-      night = 3500;
+    settings = {
+      general = {
+        hide_cursor = true;
+        ignore_empty_input = true;
+      };
+      background = [
+        {
+          monitor = "";
+          path = "screenshot";
+          blur_passes = 3;
+          blur_size = 8;
+        }
+      ];
+      input-field = [
+        {
+          monitor = "";
+          size = "300, 60";
+          position = "0, -80";
+          outline_thickness = 3;
+          inner_color = hyprColor theme.bg2 "cc";
+          outer_color = hyprColor theme.blue."400" "ff";
+          font_color = hyprColor theme.tx "ff";
+          check_color = hyprColor theme.yellow."400" "ff";
+          fail_color = hyprColor theme.red."400" "ff";
+          font_family = theme.font.mono;
+          placeholder_text = "Password...";
+          fade_on_empty = false;
+          rounding = 8;
+        }
+      ];
+      label = [
+        {
+          monitor = "";
+          text = "$TIME";
+          color = hyprColor theme.tx "ff";
+          font_size = 48;
+          font_family = theme.font.mono;
+          position = "0, -180";
+          halign = "center";
+          valign = "center";
+        }
+      ];
     };
-    settings.general.adjustment-method = "wayland";
+  };
+
+  # Idle handling: lock after 5 minutes, blank the outputs 30 seconds later.
+  # The guard keeps a second lock screen from appearing when SUPER+L already
+  # locked the session. Hyprland 0.57 uses Lua dispatch syntax via hyprctl.
+  services.hypridle = {
+    enable = true;
+    settings = {
+      general = {
+        lock_cmd = "pgrep -x hyprlock >/dev/null || hyprlock";
+        after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'";
+      };
+      listener = [
+        {
+          timeout = 300;
+          on-timeout = "pgrep -x hyprlock >/dev/null || hyprlock";
+        }
+        {
+          timeout = 330;
+          on-timeout = "hyprctl dispatch 'hl.dsp.dpms({action = \"off\"})'";
+          on-resume = "hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'";
+        }
+      ];
+    };
+  };
+
+  # Night light, native to Hyprland. Fixed profiles replace gammastep's
+  # location-based sunrise/sunset, so no geoclue or manual coordinates remain.
+  services.hyprsunset = {
+    enable = true;
+    settings = {
+      profile = [
+        {
+          time = "07:30";
+          temperature = 6500;
+        }
+        {
+          time = "21:00";
+          temperature = 3500;
+        }
+      ];
+    };
   };
 
   # The compositor's own config: linked from the repo instead of written out

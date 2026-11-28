@@ -27,6 +27,20 @@ let
       runHook postInstall
     '';
   };
+
+  flexokiGtkDir = "${flexoki-gtk}/share/themes/flexoki";
+
+  # Home Manager imports only gtk-4.0/gtk.css (the light variant), which is
+  # why GTK4/libadwaita apps such as Nautilus stayed light. GTK 4.20+ maps the
+  # GNOME color-scheme preference onto CSS media queries, so copy the named
+  # colors from the theme's dark variant under that query. They are appended
+  # after the light import and are re-evaluated when flexoki-toggle changes
+  # gsettings — no rebuild and no CSS-file rewriting needed.
+  flexokiDarkColors = let
+    lines = lib.splitString "\n" (builtins.readFile "${flexokiGtkDir}/gtk-4.0/gtk-dark.css");
+  in lib.concatMapStringsSep "\n" (line: "  ${line}") (
+    lib.filter (lib.hasPrefix "@define-color") lines
+  );
 in
 {
   # Toolkit theming lives here, not in the per-WM module: GTK and Qt apps
@@ -91,6 +105,15 @@ in
       gtk-sound-theme-name = "ocean";
       gtk-xft-dpi = "122880";
     };
+    # The light gtk.css is imported by gtk4.theme above; these overrides make
+    # GTK4 follow `prefers-color-scheme: dark` at runtime (Nautilus included).
+    gtk4.extraCss = ''
+      /* Dark half of the Flexoki GTK4 theme, selected by the desktop
+         preference that flexoki-toggle writes to gsettings. */
+      @media (prefers-color-scheme: dark) {
+${flexokiDarkColors}
+      }
+    '';
   };
 
   # Qt apps: qt6ct applies the official Flexoki palette and the same fonts.
