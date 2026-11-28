@@ -27,7 +27,7 @@
         home-manager.nixosModules.home-manager
       ];
 
-      primaryUser = (builtins.head (import ./users/default.nix).users).userName;
+      primaryUser = (builtins.head (import ./lib/users.nix).users).userName;
     in
     {
       formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixpkgs-fmt;
@@ -46,9 +46,9 @@
           };
           modules = [
             # Profile layer: the desktop layer, which chains down to base —
-            # settings/programs/{base,desktop}.nix,
+            # modules/home-manager/programs/{base,desktop}.nix,
             # home-manager/packages/{common,desktop}.nix and home.stateVersion.
-            ./home-manager/desktop-base.nix
+            ./modules/home-manager/desktop-base.nix
             ({ pkgs, config, ... }: {
               home = {
                 username = primaryUser;
@@ -77,10 +77,11 @@
           };
           modules = [
             # Profile layer: the Linux desktop layer, which chains down through
-            # desktop-base to base — settings/programs/{base,desktop,desktop-linux}.nix,
+            # desktop-base to base —
+            # modules/home-manager/programs/{base,desktop,desktop-linux}.nix,
             # home-manager/packages/{common,desktop,desktop-linux}.nix, the
             # wallpapers and home.stateVersion.
-            ./home-manager/desktop-linux.nix
+            ./modules/home-manager/desktop-linux.nix
             {
               home = {
                 username = primaryUser;
@@ -105,15 +106,15 @@
           specialArgs = { nixpkgsSrc = nixpkgs; inherit nixos-hardware; hostName = "Tigris"; };
 
           modules = commonModules ++ [
-            ./machines/tigris
-            ./environments/hyprland-desktop.nix
-            ./users/base.nix
+            ./hosts/tigris
+            ./modules/nixos/hyprland-desktop.nix
+            ./modules/nixos/users.nix
 
-            # Users from users/default.nix present on this host.
+            # Users from lib/users.nix present on this host.
             { hostUsers = [ "jeblas" ]; }
 
-            ./settings/services/printing.nix
-            ./settings/services/virtualization.nix
+            ./modules/services/printing.nix
+            ./modules/services/virtualization.nix
             {
               system.stateVersion = "23.11";
             }
@@ -121,42 +122,28 @@
         };
 
         rpi2 = nixpkgs.lib.nixosSystem {
-          specialArgs = { nixpkgsSrc = nixpkgs; hostName = "rpi2"; };
+          specialArgs = { nixpkgsSrc = nixpkgs; inherit nixos-hardware; hostName = "rpi2"; };
           system = "armv7l-linux";
           modules = commonModules ++ [
-            nixos-hardware.nixosModules.raspberry-pi-2
-            ./environments/base.nix
-            ./users/base.nix
+            ./hosts/rpi2
+            ./modules/nixos/base.nix
+            ./modules/nixos/users.nix
 
-            # Users from users/default.nix present on this host.
+            # Users from lib/users.nix present on this host.
             { hostUsers = [ "jeblas" ]; }
           ];
         };
 
         rpi5 = nixpkgs.lib.nixosSystem {
           system = "aarch64-linux";
-          specialArgs = { nixpkgsSrc = nixpkgs; hostName = "rpi5"; };
+          specialArgs = { nixpkgsSrc = nixpkgs; inherit nixos-hardware; hostName = "rpi5"; };
           modules = commonModules ++ [
-            "${nixpkgs}/nixos/modules/installer/sd-card/sd-image-aarch64.nix"
-            nixos-hardware.nixosModules.raspberry-pi-5
-            ./environments/base.nix
-            ./users/base.nix
+            ./hosts/rpi5
+            ./modules/nixos/base.nix
+            ./modules/nixos/users.nix
 
-            # Users from users/default.nix present on this host.
+            # Users from lib/users.nix present on this host.
             { hostUsers = [ "jeblas" ]; }
-
-            {
-              system.stateVersion = "26.11";
-              sdImage.compressImage = true;
-              boot.initrd.includeDefaultModules = false;
-
-              # Ensure you still have the essentials to boot and see the screen
-              boot.initrd.availableKernelModules = [
-                "vc4"
-                "pcie_brcmstb" # Critical for RPi5 PCIe/USB
-                "reset_raspberrypi"
-              ];
-            }
           ];
         };
       };

@@ -21,7 +21,7 @@ stdenv.mkDerivation {
     cp -r gtk/. $out/share/themes/flexoki
 
     # qt6ct's palette comes from the same pinned checkout; carrying it here
-    # keeps settings/programs/desktop-linux.nix from needing the raw source.
+    # keeps modules/home-manager/programs/desktop-linux.nix from needing the raw source.
     mkdir -p $out/share/flexoki
     cp -r qt6ct $out/share/flexoki/
 

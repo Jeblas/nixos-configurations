@@ -1,5 +1,5 @@
 # Desktop applications that have no `programs.*` module in
-# settings/programs/desktop.nix — ghostty, mpv and vscode come from their
+# modules/home-manager/programs/desktop.nix — ghostty, mpv and vscode come from their
 # modules there instead of from this list.
 #
 # Cross-platform: sourced by home-manager/desktop-base.nix, so everything here

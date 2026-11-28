@@ -71,7 +71,7 @@ hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = tr
 -- SUPER+SHIFT+S snips a region: drag to draw it, click a window to grab that
 -- window, or click empty space for the whole monitor. The result is copied to
 -- the clipboard and saved to ~/Pictures/Screenshots (hypr-screenshot wrapper
--- in settings/programs/hyprland.nix). Escape cancels the selection.
+-- in modules/home-manager/programs/hyprland.nix). Escape cancels the selection.
 hl.bind(mainMod .. " + SHIFT + S",  hl.dsp.exec_cmd("hypr-screenshot area"))
 hl.bind("SUPER + Print",            hl.dsp.exec_cmd("hypr-screenshot output")) -- focused monitor
 hl.bind("SUPER + CTRL + Print",     hl.dsp.exec_cmd("hypr-screenshot screen")) -- all monitors

@@ -1,8 +1,8 @@
 # Packages shared across every system (linux, darwin, server, desktop).
 #
-# Applications that have a `programs.*` module in settings/programs/*.nix are
-# deliberately absent — git, neovim, opencode and tmux come from their modules
-# in settings/programs/base.nix, and listing them here as well would put them
+# Applications that have a `programs.*` module in modules/home-manager/programs/
+# are deliberately absent — git, neovim, opencode and tmux come from their
+# modules in modules/home-manager/programs/base.nix, and listing them here as well would put them
 # in home.packages twice.
 { pkgs, excludedPackages ? [ ], ... }:
 let

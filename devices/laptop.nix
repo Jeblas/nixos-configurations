@@ -1,8 +1,8 @@
-# Laptop hardware/session layer. Import this from a machine's composition root
-# (machines/<laptop>/default.nix) — never from a desktop machine.
+# Laptop hardware/session layer. Import this from a host's composition root
+# (hosts/<laptop>/default.nix) — never from a desktop machine.
 #
-# `settings/services/power.nix` is expected to be in the image already (it is
-# imported by environments/desktop-linux.nix).
+# `modules/services/power.nix` is expected to be in the image already (it is
+# imported by modules/nixos/desktop-linux.nix).
 { ... }:
 {
   # Closing the lid suspends, also when plugged in. On a laptop that lives in a
@@ -25,7 +25,7 @@
   #   boot.resumeDevice = "/dev/disk/by-uuid/<swap-uuid>";
 
   # NetworkManager owns wpa_supplicant over D-Bus. Do not import
-  # settings/wireless.nix or set static interfaces.*.useDHCP on this host.
+  # modules/nixos/wireless.nix or set static interfaces.*.useDHCP on this host.
   networking.networkmanager.enable = true;
 
   # thermald is Intel-specific; drop it on AMD laptops.

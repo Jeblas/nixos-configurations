@@ -2,7 +2,7 @@
 ----  THEME   ----
 ------------------
 
--- Flexoki dark/light, hand-copied from settings/theme/flexoki.nix (this module
+-- Flexoki dark/light, hand-copied from lib/theme.nix (this module
 -- can't interpolate Nix — keep both variants in sync with that palette).
 -- Gradients must use the table form ({ colors = ..., angle = ... }) — a raw
 -- "rgba() rgba() 45deg" string is rejected by hl.config with "invalid color".

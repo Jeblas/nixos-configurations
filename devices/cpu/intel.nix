@@ -1,6 +1,6 @@
 # Generic Intel CPU layer: microcode, kvm-intel, and the matching
 # nixos-hardware module. Machine-specific CPU files (e.g.
-# machines/tigris/i9-7900x.nix) import this and add model-specific bits.
+# devices/cpu/i9-7900x.nix) import this and add model-specific bits.
 #
 # Requires `nixos-hardware` in specialArgs (see flake.nix).
 { config, lib, nixos-hardware, ... }:
