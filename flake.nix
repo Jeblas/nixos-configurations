@@ -39,7 +39,11 @@
       homeConfigurations = {
         # macOS (Apple Silicon MacBook Air)
         "${primaryUser}-macos" = home-manager.lib.homeManagerConfiguration {
-          pkgs = nixpkgs.legacyPackages.aarch64-darwin;
+          pkgs = import nixpkgs {
+            system = "aarch64-darwin";
+            config.allowUnfree = true;
+            overlays = [ (import ./pkgs/overlay.nix) ];
+          };
           modules = [
             # Profile layer: the desktop layer, which chains down to base —
             # settings/programs/{base,desktop}.nix, packages/{common,desktop}.nix
@@ -51,8 +55,8 @@
                 homeDirectory = "/Users/${primaryUser}";
               };
               # typescript-vim (programs.neovim) and vscode
-              # (programs.vscode) are unfree; NixOS hosts get this from
-              # settings/nixpkgs.nix instead.
+              # (programs.vscode) are unfree; the pkgs import above sets this
+              # too, but keep it here so the module is self-contained.
               nixpkgs.config.allowUnfree = true;
               # The layer already contributes packages/common.nix, so this is
               # only the macOS-specific extras on top of it.
@@ -66,7 +70,11 @@
 
         # Ubuntu laptop (x86_64-linux)
         "${primaryUser}-ubuntu" = home-manager.lib.homeManagerConfiguration {
-          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          pkgs = import nixpkgs {
+            system = "x86_64-linux";
+            config.allowUnfree = true;
+            overlays = [ (import ./pkgs/overlay.nix) ];
+          };
           modules = [
             # Profile layer: the Linux desktop layer, which chains down through
             # desktop-base to base — settings/programs/{base,desktop,desktop-linux}.nix,
@@ -79,8 +87,8 @@
                 homeDirectory = "/home/${primaryUser}";
               };
               # typescript-vim (programs.neovim) and vscode
-              # (programs.vscode) are unfree; NixOS hosts get this from
-              # settings/nixpkgs.nix instead.
+              # (programs.vscode) are unfree; the pkgs import above sets this
+              # too, but keep it here so the module is self-contained.
               nixpkgs.config.allowUnfree = true;
               # Per-profile package exclusions use pnames from packages/*.nix.
               # For example, `desktopPackageExcludes = [ "brave" ];` drops

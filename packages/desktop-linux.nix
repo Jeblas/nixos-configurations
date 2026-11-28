@@ -9,9 +9,12 @@ let
   packages = with pkgs; [
     disktree
     nautilus
+    gvfs # network://, SMB/NFS/DAV backends for Nautilus' Network tab
     feh
     lsof
     usbutils
+    bluetui
+    signed # Omarchy's PDF signer; built in pkgs/signed
   ];
 in
 builtins.filter (p: !(builtins.elem p.pname excludedPackages)) packages

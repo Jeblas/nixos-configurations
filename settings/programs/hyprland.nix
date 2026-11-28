@@ -2,132 +2,23 @@
 let
   theme = import ../theme/flexoki.nix;
 
+  # config-bound shell wrappers now live in pkgs/wrappers/, following the same
+  # callPackage layout as the application folders in pkgs/.
+  wrappers = import ../../pkgs/wrappers {
+    inherit pkgs lib config theme;
+  };
+
   # hyprlock wants rgba(rrggbbaa), while the palette stores #rrggbb.
   hyprColor = color: alpha: "rgba(${builtins.substring 1 6 color}${alpha})";
 
-  # VS Code's mutable user settings. programs.vscode writes this file on
-  # activation; jq edits below survive rebuilds (HM merges static settings on
-  # top, and workbench.colorTheme is deliberately not declared statically).
-  vscodeSettings = "${config.home.homeDirectory}/.config/Code/User/settings.json";
-
-  # One command behind every way into the toggle (keybind, waybar, wofi):
-  # flip the GNOME color-scheme preference and reload Hyprland, whose config
-  # re-reads it and re-applies borders/shadow (configs/hypr/hyprland.lua).
-  # An optional first argument forces a mode instead of toggling; a second
-  # argument of --no-reload is used by the session-start hook.
-  flexoki-toggle = pkgs.writeShellScriptBin "flexoki-toggle" ''
-    export PATH="${lib.makeBinPath [ pkgs.glib pkgs.hyprland pkgs.jq pkgs.coreutils ]}:$PATH"
-
-    schema=org.gnome.desktop.interface
-    case "''${1:-}" in
-      dark)  next=prefer-dark ;;
-      light) next=prefer-light ;;
-      *)
-        current="$(gsettings get "$schema" color-scheme)"
-        if [ "$current" = "'prefer-light'" ]; then
-          next=prefer-dark
-        else
-          next=prefer-light
-        fi
-        ;;
-    esac
-
-    gsettings set "$schema" color-scheme "$next"
-
-    # VS Code on Linux does not implement window.autoDetectColorScheme, so
-    # mirror the preference into its mutable settings.json. VS Code watches
-    # that file and applies the theme in already-open windows.
-    vscode_theme="Flexoki Dark Blue"
-    if [ "$next" = "prefer-light" ]; then
-      vscode_theme="Flexoki Light Blue"
-    fi
-    if [ -f "${vscodeSettings}" ]; then
-      tmp="$(mktemp "${vscodeSettings}.XXXXXX")"
-      if jq --arg theme "$vscode_theme" \
-          '."workbench.colorTheme" = $theme' "${vscodeSettings}" > "$tmp"; then
-        mv "$tmp" "${vscodeSettings}"
-      else
-        rm -f "$tmp"
-      fi
-    fi
-
-    # Re-run hyprland.lua so apply_theme() picks the new mode up (no-op
-    # outside a session, e.g. when called from a launcher during tests).
-    if [ "''${2:-}" != "--no-reload" ]; then
-      hyprctl reload >/dev/null 2>&1 || true
-    fi
-
-    # NOTE: do not signal waybar from here to refresh its icon. A bar started
-    # before a config that declares `signal` has no handler for that realtime
-    # signal, whose default action is to kill the process — that is exactly
-    # how the bar disappeared once already. The module just polls instead.
-  '';
-
-  # What the waybar custom/theme module shows: current mode + a hint label.
-  flexoki-theme-status = pkgs.writeShellScriptBin "flexoki-theme-status" ''
-    export PATH="${lib.makeBinPath [ pkgs.glib ]}:$PATH"
-
-    current="$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)"
-    if [ "$current" = "'prefer-light'" ]; then
-      echo '{"text": "☀️", "tooltip": "Flexoki light — click for dark"}'
-    else
-      echo '{"text": "🌙", "tooltip": "Flexoki dark — click for light"}'
-    fi
-  '';
-
-  # Power menu behind the Waybar `custom/power` button. Uses the same wofi
-  # dmenu as the launcher; systemctl needs systemd, hyprlock needs hyprland.
-  powerMenu = pkgs.writeShellScriptBin "hypr-power-menu" ''
-    export PATH="${lib.makeBinPath [ pkgs.wofi pkgs.systemd pkgs.hyprland ]}:$PATH"
-
-    choice="$(printf 'Lock\nSuspend\nHibernate\nReboot\nShutdown\n' \
-      | wofi --dmenu --prompt 'Power')" || exit 0
-
-    case "$choice" in
-      Lock)     hyprlock ;;
-      Suspend)  systemctl suspend ;;
-      Hibernate) systemctl hibernate ;;
-      Reboot)   systemctl reboot ;;
-      Shutdown) systemctl poweroff ;;
-    esac
-  '';
-
-  # Screenshots and the snipping overlay. grimblast glues together grim,
-  # slurp, hyprpicker and wl-copy: `--freeze` holds the image still while you
-  # drag (or click a window to snap it), and `copysave` puts the PNG on the
-  # clipboard *and* in ~/Pictures/Screenshots. mako shows the notification.
-  # SLURP_ARGS keeps the selection UI on the Flexoki palette.
-  screenshot = pkgs.writeShellScriptBin "hypr-screenshot" ''
-    export PATH="${lib.makeBinPath [ pkgs.grimblast pkgs.coreutils ]}:$PATH"
-    export XDG_SCREENSHOTS_DIR="${config.home.homeDirectory}/Pictures/Screenshots"
-    mkdir -p "$XDG_SCREENSHOTS_DIR"
-
-    # slurp: dim the screen, cyan fill, blue border, live dimensions.
-    export SLURP_ARGS="-d -b ${theme.black}cc -s ${theme.cyan."400"}22 -c ${theme.blue."400"} -w 2"
-
-    target="''${1:-area}"
-    case "$target" in
-      area | screen | output | active) ;;
-      *)
-        echo "usage: hypr-screenshot [area|screen|output|active]" >&2
-        exit 2
-        ;;
-    esac
-
-    # Only the snipping overlay needs a frozen frame; the fixed targets would
-    # otherwise capture hyprpicker's own overlay.
-    if [ "$target" = area ]; then
-      exec grimblast --notify --freeze copysave area
-    fi
-    exec grimblast --notify copysave "$target"
-  '';
 in
 {
   # Applications from environments/hyprland-desktop.nix that support
   # declarative config. The compositor itself is still started system-wide.
 
   # Regular/standard pointer for the Hyprland session: the Adwaita arrow
-  # (pairs with XCURSOR_THEME in hyprland.lua), for GTK apps and X11 clients.
+  # (pairs with XCURSOR_SIZE in configs/hypr/modules/appearance.lua), for GTK
+  # apps and X11 clients.
 
 
   # Lets any launcher — including wofi's drun — toggle the theme.
@@ -135,18 +26,19 @@ in
     name = "Toggle light/dark theme";
     genericName = "Color scheme";
     comment = "Switch between the Flexoki dark and light schemes";
-    exec = "${flexoki-toggle}/bin/flexoki-toggle";
+    exec = "${wrappers.flexoki-toggle}/bin/flexoki-toggle";
     icon = "preferences-desktop-color";
     terminal = false;
     categories = [ "Settings" "DesktopSettings" ];
   };
 
   home.packages = [
-    flexoki-toggle
-    flexoki-theme-status
-    powerMenu
-    screenshot
+    wrappers.flexoki-toggle
+    wrappers.flexoki-theme-status
+    wrappers.hypr-power-menu
+    wrappers.hypr-screenshot
     pkgs.grimblast # grim + slurp + wl-copy, wrapped by hypr-screenshot
+    pkgs.impala # iwd Wi-Fi TUI launched by the Waybar custom/wireless button
     pkgs.libnotify # notify-send, used by the battery module's low-battery events
   ];
 
@@ -215,6 +107,7 @@ in
           "idle_inhibitor"
           "pulseaudio"
           "network"
+          "custom/wireless"
           "bluetooth"
           "cpu"
           "memory"
@@ -229,7 +122,7 @@ in
         ];
 
         "custom/theme" = {
-          exec = "${flexoki-theme-status}/bin/flexoki-theme-status";
+          exec = "${wrappers.flexoki-theme-status}/bin/flexoki-theme-status";
           return-type = "json";
           format = "{}";
           tooltip = true;
@@ -237,13 +130,20 @@ in
           # started before the config that declares the signal (see the note
           # in flexoki-toggle).
           interval = 10;
-          on-click = "${flexoki-toggle}/bin/flexoki-toggle";
+          on-click = "${wrappers.flexoki-toggle}/bin/flexoki-toggle";
         };
 
         "custom/power" = {
           format = "⏻";
           tooltip-format = "Power: lock / suspend / hibernate / reboot / shutdown";
-          on-click = "${powerMenu}/bin/hypr-power-menu";
+          on-click = "${wrappers.hypr-power-menu}/bin/hypr-power-menu";
+        };
+
+        # Impala is a TUI for iwd; launch it in a terminal from the bar.
+        "custom/wireless" = {
+          format = "";
+          tooltip-format = "Wireless settings (impala)";
+          on-click = "${pkgs.ghostty}/bin/ghostty -e ${pkgs.impala}/bin/impala";
         };
 
         # Waybar hides this module entirely when there is no battery, so it is
@@ -427,6 +327,7 @@ in
       #memory,
       #temperature,
       #network,
+      #custom-wireless,
       #bluetooth,
       #battery,
       #pulseaudio,
@@ -560,13 +461,31 @@ in
   };
 
   # The compositor's own config: linked from the repo instead of written out
-  # by Home Manager, so ~/.config/hypr/hyprland.lua is a symlink into the
-  # flake's store path. Edit configs/hypr/hyprland.lua and rebuild to apply.
-  # Hyprland loads it at startup and on `hyprctl reload`.
+  # by Home Manager, so ~/.config/hypr/hyprland.lua (and every module it
+  # requires) is a symlink into the flake's store path. hyprland.lua is only
+  # the entry point; the real config lives in configs/hypr/modules/. Edit the
+  # relevant module there and rebuild to apply. Hyprland loads the entry point
+  # at startup and on `hyprctl reload`, and watches the required modules.
   xdg.configFile."hypr/hyprland.lua".source =
     ../../configs/hypr/hyprland.lua;
+  xdg.configFile."hypr/modules/theme.lua".source =
+    ../../configs/hypr/modules/theme.lua;
+  xdg.configFile."hypr/modules/programs.lua".source =
+    ../../configs/hypr/modules/programs.lua;
+  xdg.configFile."hypr/modules/monitors.lua".source =
+    ../../configs/hypr/modules/monitors.lua;
+  xdg.configFile."hypr/modules/appearance.lua".source =
+    ../../configs/hypr/modules/appearance.lua;
+  xdg.configFile."hypr/modules/input.lua".source =
+    ../../configs/hypr/modules/input.lua;
+  xdg.configFile."hypr/modules/autostart.lua".source =
+    ../../configs/hypr/modules/autostart.lua;
+  xdg.configFile."hypr/modules/binds.lua".source =
+    ../../configs/hypr/modules/binds.lua;
+  xdg.configFile."hypr/modules/rules.lua".source =
+    ../../configs/hypr/modules/rules.lua;
 
-  # The compositor already starts hyprpaper from hyprland.lua, so only manage
+  # The compositor already starts hyprpaper from the autostart module, so only manage
   # its config here instead of enabling a second systemd instance.
   xdg.configFile."hypr/hyprpaper.conf".text = lib.hm.generators.toHyprconf {
     attrs = {

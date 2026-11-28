@@ -2,33 +2,10 @@
 let
   theme = import ../theme/flexoki.nix;
 
-  # Official Flexoki ports for GTK and qt6ct, fetched from the palette's repo
-  # <https://github.com/kepano/flexoki>. Only their *use* is decided here; the
+  # The pinned checkout and the GTK build live in pkgs/flexoki-gtk, exposed
+  # through the local nixpkgs overlay. Only their *use* is decided here; the
   # colors themselves live in settings/theme/flexoki.nix.
-  flexokiSrc = pkgs.fetchFromGitHub {
-    owner = "kepano";
-    repo = "flexoki";
-    rev = "8d723bac4a9ac46adfdf99d42155286977aac72a";
-    hash = "sha256-IxnvoZ9hGEvwq/PBbHTL5L2a2kxMSXSINIfd5Dg9ttA=";
-  };
-
-  # The GTK port is a complete theme directory (index.theme + gtk-3.0/ +
-  # gtk-4.0/, a fork of adw-gtk3); gtk.theme expects share/themes/<name>.
-  flexoki-gtk = pkgs.stdenv.mkDerivation {
-    pname = "flexoki-gtk";
-    version = "unstable-2026-03-07";
-    src = "${flexokiSrc}/gtk";
-    dontConfigure = true;
-    dontBuild = true;
-    installPhase = ''
-      runHook preInstall
-      mkdir -p $out/share/themes/flexoki
-      cp -r . $out/share/themes/flexoki
-      runHook postInstall
-    '';
-  };
-
-  flexokiGtkDir = "${flexoki-gtk}/share/themes/flexoki";
+  flexokiGtkDir = "${pkgs.flexoki-gtk}/share/themes/flexoki";
 
   # Home Manager imports only gtk-4.0/gtk.css (the light variant), which is
   # why GTK4/libadwaita apps such as Nautilus stayed light. GTK 4.20+ maps the
@@ -36,11 +13,13 @@ let
   # colors from the theme's dark variant under that query. They are appended
   # after the light import and are re-evaluated when flexoki-toggle changes
   # gsettings — no rebuild and no CSS-file rewriting needed.
-  flexokiDarkColors = let
-    lines = lib.splitString "\n" (builtins.readFile "${flexokiGtkDir}/gtk-4.0/gtk-dark.css");
-  in lib.concatMapStringsSep "\n" (line: "  ${line}") (
-    lib.filter (lib.hasPrefix "@define-color") lines
-  );
+  flexokiDarkColors =
+    let
+      lines = lib.splitString "\n" (builtins.readFile "${flexokiGtkDir}/gtk-4.0/gtk-dark.css");
+    in
+    lib.concatMapStringsSep "\n" (line: "  ${line}") (
+      lib.filter (lib.hasPrefix "@define-color") lines
+    );
 in
 {
   # Toolkit theming lives here, not in the per-WM module: GTK and Qt apps
@@ -64,14 +43,14 @@ in
     enable = true;
     theme = {
       name = "flexoki";
-      package = flexoki-gtk;
+      package = pkgs.flexoki-gtk;
     };
     # gtk4.theme does not inherit gtk.theme (state-version default) and GTK 4
     # ignores gtk-theme-name anyway — HM uses this to import the theme's
     # gtk-4.0/gtk.css instead.
     gtk4.theme = {
       name = "flexoki";
-      package = flexoki-gtk;
+      package = pkgs.flexoki-gtk;
     };
     iconTheme = {
       name = "Adwaita";
@@ -108,11 +87,11 @@ in
     # The light gtk.css is imported by gtk4.theme above; these overrides make
     # GTK4 follow `prefers-color-scheme: dark` at runtime (Nautilus included).
     gtk4.extraCss = ''
-      /* Dark half of the Flexoki GTK4 theme, selected by the desktop
-         preference that flexoki-toggle writes to gsettings. */
-      @media (prefers-color-scheme: dark) {
-${flexokiDarkColors}
-      }
+            /* Dark half of the Flexoki GTK4 theme, selected by the desktop
+               preference that flexoki-toggle writes to gsettings. */
+            @media (prefers-color-scheme: dark) {
+      ${flexokiDarkColors}
+            }
     '';
   };
 
@@ -138,5 +117,5 @@ ${flexokiDarkColors}
   };
 
   xdg.configFile."qt6ct/colors/flexoki-dark.conf".source =
-    "${flexokiSrc}/qt6ct/flexoki-dark.conf";
+    "${pkgs.flexoki-gtk}/share/flexoki/qt6ct/flexoki-dark.conf";
 }

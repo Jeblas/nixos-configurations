@@ -29,6 +29,7 @@ in
       la = "ls -A";
       ".." = "cd ..";
       n = "nnn";
+      neofetch = "fastfetch";
       compress = "tar -czvf";
       decompress = "tar -xzvf";
     };
