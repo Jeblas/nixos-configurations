@@ -1,32 +1,52 @@
 { config, pkgs, lib, ... }:
-{
-  # Applications from environments/desktop.nix that support declarative config.
-  # Packages are still installed system-wide; these modules only manage config.
+let
+  theme = import ../theme/flexoki.nix;
 
-  programs.alacritty = {
+  # A Ghostty theme file is another Ghostty config: colors only.
+  mkGhosttyTheme = { background, foreground, cursor, cursorText, ansi }: {
+    inherit background foreground;
+    cursor-color = cursor;
+    cursor-text = cursorText;
+    palette = lib.imap0 (i: c: "${toString i}=${c}") (ansi.normal ++ ansi.bright);
+  };
+in
+{
+  # Applications that support declarative config. Enabling the module both
+  # configures the app and puts its package in home.packages, which is why
+  # ghostty, mpv and vscode are not listed in packages/desktop.nix.
+
+  # Ghostty is the terminal bound in configs/hypr/hyprland.lua. Both Flexoki
+  # variants are declared so `theme = light:…,dark:…` can follow the desktop's
+  # color-scheme preference — the signal configs/hypr/hyprland.lua pushes with
+  # gsettings — without a rebuild.
+  programs.ghostty = {
     enable = true;
+    # nixpkgs can't build ghostty from source on macOS (that needs xcodebuild
+    # and a signed bundle), so the Mac gets the official .dmg repackaged as
+    # ghostty-bin — same version, same config, same `ghostty` binary.
+    package =
+      if pkgs.stdenv.hostPlatform.isDarwin then pkgs.ghostty-bin
+      else pkgs.ghostty;
     settings = {
-      window = {
-        padding = {
-          x = 8;
-          y = 8;
-        };
-        dynamic_padding = true;
-        opacity = 0.95;
+      font-family = theme.font.mono;
+      font-size = theme.font.size.terminal;
+      background-opacity = 0.95;
+      theme = "light:flexoki-light,dark:flexoki-dark";
+    };
+    themes = {
+      flexoki-dark = mkGhosttyTheme {
+        background = theme.bg;
+        foreground = theme.paper;
+        cursor = theme.paper;
+        cursorText = theme.black;
+        ansi = theme.ansi.dark;
       };
-      font = {
-        normal.family = "Hack Nerd Font";
-        size = 11;
-      };
-      colors = {
-        primary = {
-          background = "#1e1e2e";
-          foreground = "#cdd6f4";
-        };
-        cursor = {
-          text = "#1e1e2e";
-          cursor = "#f5e0dc";
-        };
+      flexoki-light = mkGhosttyTheme {
+        background = theme.paper;
+        foreground = theme.black;
+        cursor = theme.black;
+        cursorText = theme.paper;
+        ansi = theme.ansi.light;
       };
     };
   };
@@ -50,6 +70,16 @@
         bbenoist.nix # Nix language support
         mhutchie.git-graph
         waderyan.gitblame
+        # Flexoki color theme (settings/theme/flexoki.nix). Not packaged in
+        # nixpkgs either, so fetch it from the marketplace like opencode below.
+        (pkgs.vscode-utils.buildVscodeMarketplaceExtension {
+          mktplcRef = {
+            name = "theme-flexoki";
+            publisher = "mthierman";
+            version = "0.0.9";
+            hash = "sha256-Kc6Ui5Dv/29IodAr5YjqSurUCNnUhzA0TjSGTyUwkzc=";
+          };
+        })
         # Not packaged in nixpkgs yet, so fetch it from the marketplace.
         (pkgs.vscode-utils.buildVscodeMarketplaceExtension {
           mktplcRef = {
@@ -61,22 +91,17 @@
         })
       ];
       userSettings = {
+        # Dark variant carrying the blue accent used by waybar/wofi/mako.
+        "workbench.colorTheme" = "Flexoki Dark Blue";
+        "editor.fontFamily" = theme.font.mono;
+        "editor.fontSize" = theme.font.size.editor;
+        "terminal.integrated.fontFamily" = theme.font.mono;
+        "terminal.integrated.fontSize" = theme.font.size.terminal;
         "editor.tabSize" = 2;
         "editor.formatOnSave" = true;
         "files.autoSave" = "afterDelay";
         "git.autofetch" = true;
         "nix.enableLanguageServer" = true;
-      };
-    };
-  };
-
-  # Keep OpenCode's own settings mutable; HM only supplies the declarative layer.
-  programs.opencode = {
-    enable = true;
-    mutableSettings = true;
-    cli = {
-      theme = {
-        mode = "dark";
       };
     };
   };

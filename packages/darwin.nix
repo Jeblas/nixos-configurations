@@ -1,9 +1,12 @@
-# Common packages plus macOS-specific additions.
+# macOS-specific additions to packages/common.nix.
+#
+# Extras only: home-manager/base.nix already contributes packages/common.nix
+# to the profile, so repeating it here would put every common package into
+# home.packages twice.
 { pkgs, ... }:
 
-let common = import ./common.nix { inherit pkgs; };
-in common ++ [
+with pkgs; [
   # GNU equivalents that macOS lacks by default
-  pkgs.coreutils
-  pkgs.gnumake
+  coreutils
+  gnumake
 ]

@@ -1,7 +1,7 @@
 { config, lib, pkgs, ... }:
 {
   imports = [
-    ./desktop.nix
+    ./desktop-linux.nix
   ];
 
   home-manager.users = lib.genAttrs config.hostUsers (_name: {

@@ -1,24 +1,30 @@
 # Packages shared across every system (linux, darwin, server, desktop).
+#
+# Applications that have a `programs.*` module in settings/programs/*.nix are
+# deliberately absent — git, neovim, opencode and tmux come from their modules
+# in settings/programs/base.nix, and listing them here as well would put them
+# in home.packages twice.
 { pkgs, ... }:
 
 with pkgs; [
   bat
+  btop
   curl
+  # eza
+  fastfetch
   fd
   fzf
-  git
-  # git-lfs
   htop
+  lazydocker
+  lazygit
   less
-  lsof
-  neovim
   nnn
   p7zip
   picocom
   # ripgrep
   simple-http-server
   # starship
-  tmux
+  # tailscale
   tree
   unzip
   wget

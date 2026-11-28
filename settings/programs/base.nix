@@ -9,6 +9,9 @@ in
   programs.bash = {
     enable = true;
     historyControl = [ "ignoredups" "ignorespace" ];
+    initExtra = ''
+      PS1="\[\e[36m\]\u@\H\[\e[m\] | \d -- \A\n[\w]\$ "
+    '';
     shellOptions = [
       "histappend"
       "checkwinsize"
@@ -26,6 +29,8 @@ in
       la = "ls -A";
       ".." = "cd ..";
       n = "nnn";
+      compress = "tar -czvf";
+      decompress = "tar -xzvf";
     };
   };
 
@@ -48,6 +53,16 @@ in
       "*.swp"
       ".DS_Store"
     ];
+  };
+
+  programs.opencode = {
+    enable = true;
+    mutableSettings = true;
+    cli = {
+      theme = {
+        mode = "dark";
+      };
+    };
   };
 
   programs.neovim = {

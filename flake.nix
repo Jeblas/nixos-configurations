@@ -1,16 +1,16 @@
 {
   description = "NixOS system configurations for a variety of machines";
 
-  nixConfig = {
-    extra-substituters = [
-      # "https://smos.cachix.org"
-      # "https://feedback.cachix.org"
-    ];
-    extra-trusted-public-keys = [
-      # "smos.cachix.org-1:YOs/tLEliRoyhx7PnNw36cw2Zvbw5R0ASZaUlpUv+yM="
-      # "feedback.cachix.org-1:8PNDEJ4GTCbsFUwxVWE/ulyoBMDqqL23JA44yB0j1jI="
-    ];
-  };
+  # nixConfig = {
+  #   extra-substituters = [
+  #     # "https://smos.cachix.org"
+  #     # "https://feedback.cachix.org"
+  #   ];
+  #   extra-trusted-public-keys = [
+  #     # "smos.cachix.org-1:YOs/tLEliRoyhx7PnNw36cw2Zvbw5R0ASZaUlpUv+yM="
+  #     # "feedback.cachix.org-1:8PNDEJ4GTCbsFUwxVWE/ulyoBMDqqL23JA44yB0j1jI="
+  #   ];
+  # };
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -23,55 +23,14 @@
 
   outputs = { self, nixpkgs, nixos-hardware, home-manager }:
     let
-      linux = nixpkgs.legacyPackages.x86_64-linux;
-      darwin = nixpkgs.legacyPackages.aarch64-darwin;
-
       commonModules = [
         home-manager.nixosModules.home-manager
       ];
 
-      # --- Standalone Home Manager (non-NixOS machines) ---------------------
-      # Identity comes from the same registry as the NixOS hosts. The plain
-      # neovim is dropped from each package list because programs.neovim's
-      # wrapped build has the same name and would collide in the profile's
-      # buildEnv.
       primaryUser = (builtins.head (import ./users/default.nix).users).userName;
-      # Both standalone images need allowUnfree: typescript-vim (programs.neovim)
-      # and vscode (programs.vscode) are unfree; NixOS hosts get this from
-      # settings/nixpkgs.nix instead.
-      ubuntuPkgs = import nixpkgs {
-        system = "x86_64-linux";
-        config.allowUnfree = true;
-      };
-      macPkgs = import nixpkgs {
-        system = "aarch64-darwin";
-        config.allowUnfree = true;
-      };
-      mkHomeModule = { homeDirectory, packageList }: { pkgs, lib, ... }: {
-        home = {
-          username = primaryUser;
-          inherit homeDirectory;
-          stateVersion = "26.11"; # first activation is in the 26.11 era
-        };
-        home.packages = lib.remove pkgs.neovim (import packageList { inherit pkgs; });
-      };
-
     in
     {
-      formatter.x86_64-linux = linux.nixpkgs-fmt;
-
-      # # --- Nix profile outputs -------------------------------------------
-      # # Ubuntu / Linux
-      # packages.x86_64-linux = {
-      #   default = makeProfile linux linuxPkgs;
-      # };
-      # defaultPackage.x86_64-linux = makeProfile linux linuxPkgs;
-
-      # # macOS (Apple Silicon). Intel Macs: add a packages.x86_64-darwin block.
-      # packages.aarch64-darwin = {
-      #   default = makeProfile darwin darwinPkgs;
-      # };
-      # defaultPackage.aarch64-darwin = makeProfile darwin darwinPkgs;
+      formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixpkgs-fmt;
 
       # --- Standalone Home Manager images -----------------------------------
       # For machines that are not NixOS (macOS, Ubuntu).
@@ -80,26 +39,47 @@
       homeConfigurations = {
         # macOS (Apple Silicon MacBook Air)
         "${primaryUser}-macos" = home-manager.lib.homeManagerConfiguration {
-          pkgs = macPkgs;
+          pkgs = nixpkgs.legacyPackages.aarch64-darwin;
           modules = [
-            ./settings/programs/base.nix
-            (mkHomeModule {
-              homeDirectory = "/Users/${primaryUser}";
-              packageList = ./packages/darwin.nix;
+            # Profile layer: the desktop layer, which chains down to base —
+            # settings/programs/{base,desktop}.nix, packages/{common,desktop}.nix
+            # and home.stateVersion.
+            ./home-manager/desktop-base.nix
+            ({ pkgs, ... }: {
+              home = {
+                username = primaryUser;
+                homeDirectory = "/Users/${primaryUser}";
+              };
+              # typescript-vim (programs.neovim) and vscode
+              # (programs.vscode) are unfree; NixOS hosts get this from
+              # settings/nixpkgs.nix instead.
+              nixpkgs.config.allowUnfree = true;
+              # The layer already contributes packages/common.nix, so this is
+              # only the macOS-specific extras on top of it.
+              home.packages = import ./packages/darwin.nix { inherit pkgs; };
             })
           ];
         };
 
         # Ubuntu laptop (x86_64-linux)
         "${primaryUser}-ubuntu" = home-manager.lib.homeManagerConfiguration {
-          pkgs = ubuntuPkgs;
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
           modules = [
-            ./settings/programs/base.nix
-            ./settings/programs/desktop.nix
-            (mkHomeModule {
-              homeDirectory = "/home/${primaryUser}";
-              packageList = ./packages/linux.nix;
-            })
+            # Profile layer: the Linux desktop layer, which chains down through
+            # desktop-base to base — settings/programs/{base,desktop,desktop-linux}.nix,
+            # packages/{common,desktop,desktop-linux}.nix, the wallpapers and
+            # home.stateVersion.
+            ./home-manager/desktop-linux.nix
+            {
+              home = {
+                username = primaryUser;
+                homeDirectory = "/home/${primaryUser}";
+              };
+              # typescript-vim (programs.neovim) and vscode
+              # (programs.vscode) are unfree; NixOS hosts get this from
+              # settings/nixpkgs.nix instead.
+              nixpkgs.config.allowUnfree = true;
+            }
           ];
         };
       };
@@ -151,6 +131,7 @@
             { hostUsers = [ "jeblas" ]; }
 
             {
+              system.stateVersion = "26.11";
               sdImage.compressImage = true;
               boot.initrd.includeDefaultModules = false;
 

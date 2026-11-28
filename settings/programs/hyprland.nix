@@ -5,22 +5,80 @@ let
     latitude = 33.7490;
     longitude = -84.3880;
   };
+
+  theme = import ../theme/flexoki.nix;
+
+  # One command behind every way into the toggle (keybind, waybar, wofi):
+  # flip the GNOME color-scheme preference and reload Hyprland, whose config
+  # re-reads it and re-applies borders/shadow (configs/hypr/hyprland.lua).
+  # An optional first argument forces a mode instead of toggling.
+  flexoki-toggle = pkgs.writeShellScriptBin "flexoki-toggle" ''
+    export PATH="${lib.makeBinPath [ pkgs.glib pkgs.hyprland ]}:$PATH"
+
+    schema=org.gnome.desktop.interface
+    case "''${1:-}" in
+      dark)  next=prefer-dark ;;
+      light) next=prefer-light ;;
+      *)
+        current="$(gsettings get "$schema" color-scheme)"
+        if [ "$current" = "'prefer-light'" ]; then
+          next=prefer-dark
+        else
+          next=prefer-light
+        fi
+        ;;
+    esac
+
+    gsettings set "$schema" color-scheme "$next"
+
+    # Re-run hyprland.lua so apply_theme() picks the new mode up (no-op
+    # outside a session, e.g. when called from a launcher during tests).
+    hyprctl reload >/dev/null 2>&1 || true
+
+    # NOTE: do not signal waybar from here to refresh its icon. A bar started
+    # before a config that declares `signal` has no handler for that realtime
+    # signal, whose default action is to kill the process — that is exactly
+    # how the bar disappeared once already. The module just polls instead.
+  '';
+
+  # What the waybar custom/theme module shows: current mode + a hint label.
+  flexoki-theme-status = pkgs.writeShellScriptBin "flexoki-theme-status" ''
+    export PATH="${lib.makeBinPath [ pkgs.glib ]}:$PATH"
+
+    current="$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)"
+    if [ "$current" = "'prefer-light'" ]; then
+      echo '{"text": "☀️", "tooltip": "Flexoki light — click for dark"}'
+    else
+      echo '{"text": "🌙", "tooltip": "Flexoki dark — click for light"}'
+    fi
+  '';
 in
 {
   # Applications from environments/hyprland-desktop.nix that support
   # declarative config. The compositor itself is still started system-wide.
 
   # Regular/standard pointer for the Hyprland session: the Adwaita arrow
-  # (pairs with XCURSOR_THEME in hyprland.conf), for GTK apps and X11 clients.
-  home.pointerCursor = {
-    enable = true;
-    name = "Adwaita";
-    package = pkgs.adwaita-icon-theme;
-    size = 28; # keep in sync with XCURSOR_SIZE in hyprland.conf
-    gtk.enable = true;
-    x11.enable = true;
+  # (pairs with XCURSOR_THEME in hyprland.lua), for GTK apps and X11 clients.
+
+
+  # Lets any launcher — including wofi's drun — toggle the theme.
+  xdg.desktopEntries.flexoki-theme = {
+    name = "Toggle light/dark theme";
+    genericName = "Color scheme";
+    comment = "Switch between the Flexoki dark and light schemes";
+    exec = "${flexoki-toggle}/bin/flexoki-toggle";
+    icon = "preferences-desktop-color";
+    terminal = false;
+    categories = [ "Settings" "DesktopSettings" ];
   };
 
+  home.packages = [
+    flexoki-toggle
+    flexoki-theme-status
+  ];
+
+
+  # TODO use tofi probably fullscreen config or quickshell
   programs.wofi = {
     enable = true;
     settings = {
@@ -34,14 +92,14 @@ in
     };
     style = ''
       * {
-        font-family: "Hack Nerd Font", monospace;
-        font-size: 13px;
+        font-family: ${theme.font.css};
+        font-size: ${toString theme.font.size.menu}px;
       }
 
       window {
-        background-color: #1e1e2e;
-        color: #cdd6f4;
-        border: 2px solid #89b4fa;
+        background-color: ${theme.bg2};
+        color: ${theme.tx};
+        border: 2px solid ${theme.blue."400"};
         border-radius: 8px;
       }
 
@@ -50,8 +108,8 @@ in
         padding: 8px;
         border: none;
         border-radius: 4px;
-        background-color: #313244;
-        color: #cdd6f4;
+        background-color: ${theme.ui2};
+        color: ${theme.tx};
       }
 
       #entry {
@@ -59,8 +117,8 @@ in
       }
 
       #entry:selected {
-        background-color: #89b4fa;
-        color: #1e1e2e;
+        background-color: ${theme.blue."400"};
+        color: ${theme.black};
       }
     '';
   };
@@ -89,9 +147,22 @@ in
           "memory"
           "temperature"
           "keyboard-state"
+          "custom/theme"
           "clock"
           "tray"
         ];
+
+        "custom/theme" = {
+          exec = "${flexoki-theme-status}/bin/flexoki-theme-status";
+          return-type = "json";
+          format = "{}";
+          tooltip = true;
+          # Poll instead of using waybar's `signal`: signalling kills bars
+          # started before the config that declares the signal (see the note
+          # in flexoki-toggle).
+          interval = 10;
+          on-click = "${flexoki-toggle}/bin/flexoki-toggle";
+        };
 
         "hyprland/mode" = {
           format = "<span style=\"italic\">{}</span>";
@@ -215,24 +286,24 @@ in
       * {
         border: none;
         border-radius: 0;
-        font-family: "Hack Nerd Font", monospace;
-        font-size: 13px;
+        font-family: ${theme.font.css};
+        font-size: ${toString theme.font.size.bar}px;
         min-height: 0;
       }
 
       window#waybar {
-        background-color: #1e1e2e;
-        color: #cdd6f4;
+        background-color: ${theme.ui};
+        color: ${theme.tx};
       }
 
       #workspaces button {
         padding: 0 6px;
-        color: #cdd6f4;
+        color: ${theme.tx};
       }
 
       #workspaces button.active {
-        background-color: #89b4fa;
-        color: #1e1e2e;
+        background-color: ${theme.blue."400"};
+        color: ${theme.black};
       }
 
       #clock,
@@ -250,11 +321,11 @@ in
       }
 
       #battery.warning {
-        color: #f9e2af;
+        color: ${theme.orange."400"};
       }
 
       #battery.critical {
-        color: #f38ba8;
+        color: ${theme.red."400"};
       }
     '';
   };
@@ -263,13 +334,13 @@ in
     enable = true;
     settings = {
       anchor = "top-right";
-      background-color = "#1e1e2e";
-      text-color = "#cdd6f4";
-      border-color = "#89b4fa";
+      background-color = theme.bg2;
+      text-color = theme.tx;
+      border-color = theme.blue."400";
       border-radius = 8;
       border-size = 2;
       default-timeout = 5000;
-      font = "Hack Nerd Font 10";
+      font = "${theme.font.mono} ${toString theme.font.size.notify}";
       icons = true;
       markup = true;
       padding = "8";
@@ -288,7 +359,14 @@ in
     settings.general.adjustment-method = "wayland";
   };
 
-  # The compositor already starts hyprpaper from hyprland.conf, so only manage
+  # The compositor's own config: linked from the repo instead of written out
+  # by Home Manager, so ~/.config/hypr/hyprland.lua is a symlink into the
+  # flake's store path. Edit configs/hypr/hyprland.lua and rebuild to apply.
+  # Hyprland loads it at startup and on `hyprctl reload`.
+  xdg.configFile."hypr/hyprland.lua".source =
+    ../../configs/hypr/hyprland.lua;
+
+  # The compositor already starts hyprpaper from hyprland.lua, so only manage
   # its config here instead of enabling a second systemd instance.
   xdg.configFile."hypr/hyprpaper.conf".text = lib.hm.generators.toHyprconf {
     attrs = {
@@ -297,12 +375,12 @@ in
       wallpaper = [
         {
           monitor = "DP-1";
-          path = "${config.home.homeDirectory}/Documents/Wallpapers/Mountain.png";
+          path = "${config.home.homeDirectory}/Pictures/Wallpapers/Mountain.png";
           fit_mode = "cover";
         }
         {
           monitor = "DP-2";
-          path = "${config.home.homeDirectory}/Documents/Wallpapers/Mountain.png";
+          path = "${config.home.homeDirectory}/Pictures/Wallpapers/Mountain.png";
           fit_mode = "cover";
         }
       ];

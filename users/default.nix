@@ -7,11 +7,8 @@
   users = [
     {
       userName = "jeblas";
-      # Optional: fullName = "…";  when absent, git's user.name falls back
-      # to userName (see settings/programs/base.nix).
-      # TODO: set once an address is configured; empty omits user.email
-      # from the generated gitconfig (an empty value makes git refuse commits).
-      email = "";
+      fullName = "Jeblas";
+      email = "Jeblas@users.noreply.github.com";
       description = "";
       uid = 1000;
       hashedPassword = "$y$j9T$JDnjfZlgeJlPTsuVD91rS0$vEMav2JL1VYdR6qDkOyFwO0RTAZZH7g/nnDXm9FuauC"; # use mkPassword to generate

@@ -9,44 +9,9 @@
     ../settings/services/ssh.nix
     ../settings/services/avahi.nix
     ../settings/services/podman.nix
-    ../home-manager/base.nix
+    ../home-manager/nixos.nix
   ];
 
-  #TODO  services.tailscale.enable = true;
-
-  programs.bash.promptInit = ''
-    PS1="\[\e[36m\]\u@\H\[\e[m\] | 📅 \d ⌚️ \A\n[\w]\$ "
-  '';
-
-  fonts = {
-    packages = with pkgs; [
-      nerd-fonts.hack
-      roboto
-      roboto-mono
-      noto-fonts-color-emoji
-    ];
-    enableDefaultPackages = true;
-    fontconfig = {
-      enable = true;
-      antialias = true;
-      defaultFonts = {
-        serif = [ "Hack" ];
-        sansSerif = [ "Hack" ];
-        emoji = [ "Noto Color Emoji" "Noto Emoji" ];
-      };
-      hinting = {
-        enable = true;
-        style = "medium";
-      };
-      subpixel = {
-        rgba = "vrgb";
-        lcdfilter = "none";
-      };
-    };
-  };
-
-    environment.systemPackages = with pkgs; [
-      podman-compose
-      # lsusb
-    ];
+  # The profile every user on this host gets.
+  homeLayers = [ ../home-manager/base.nix ];
 }
