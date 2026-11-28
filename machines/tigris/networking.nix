@@ -12,9 +12,6 @@
         wakeOnLan.enable = true;
       };
     };
-    wireless = {
-      interfaces = [ "wlp3s0" ];
-    };
   };
 
   imports = [ ../../settings/wireless.nix ];

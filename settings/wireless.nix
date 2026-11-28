@@ -1,16 +1,12 @@
-{config, ...} : {
-  networking.wireless = {
-    enable = true; # Enables wireless support via wpa_supplicant.
-    # wpa_cli
-    # scan
-    # scan_results
-    # add_network
-    # set_network 0 ssid "laganini"
-    # set_network 0 psk "secret"
-    # or set_network 0 key_mgmt NONE
-    # enable_network 0
-    userControlled = true;
-    networks = {
-    };
+{ ... }: {
+  # iwd owns Wi-Fi association/authentication (Impala is its TUI front-end).
+  # DHCP stays with dhcpcd via networking.useDHCP in each machine's
+  # networking.nix, exactly as it did with the old wpa_supplicant setup.
+  #
+  # Do not enable iwd alongside NetworkManager or networking.wireless.
+  networking.wireless.iwd = {
+    enable = true;
+    # Leave General.EnableNetworkConfiguration unset: enabling it would make
+    # iwd run its own DHCP client on top of dhcpcd.
   };
 }
