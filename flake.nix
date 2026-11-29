@@ -54,6 +54,10 @@
                 username = primaryUser;
                 homeDirectory = "/Users/${primaryUser}";
                 backupFileExtension = "hm.bkp";
+                # Homebrew lives outside the Nix store on macOS and is not
+                # guaranteed to be on the PATH of a login shell, so add its
+                # prefix here. (hm-session-vars.sh is sourced from ~/.profile.)
+                sessionPath = [ "/opt/homebrew/bin" ];
               };
               # typescript-vim (programs.neovim) and vscode
               # (programs.vscode) are unfree; the pkgs import above sets this
