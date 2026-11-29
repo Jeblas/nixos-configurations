@@ -75,7 +75,7 @@ if command -v home-manager >/dev/null 2>&1; then
 else
   # The CLI only evaluates and activates the flake, so its own version does not
   # have to match the home-manager input pinned in flake.lock.
-  nix profile install github:nix-community/home-manager#home-manager
+  nix profile add github:nix-community/home-manager#home-manager
   export PATH="$HOME/.nix-profile/bin:$PATH"
 fi
 

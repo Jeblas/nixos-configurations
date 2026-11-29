@@ -8,6 +8,22 @@ in
 {
   programs.bash = {
     enable = true;
+    # Home Manager's completion hook guards with `[[ -v ... ]]`, which macOS's
+    # /bin/bash (3.2) cannot parse — the resulting syntax error aborts the rest
+    # of .bashrc. Source completion ourselves with tests that both 3.2 and
+    # Nix's bash 5 understand; bash-completion already no-ops below 4.2.
+    enableCompletion = false;
+    bashrcExtra = ''
+      if [[ $- == *i* ]]; then
+        # bash 4+ only; silently skip these two on macOS's system bash.
+        if [ "''${BASH_VERSINFO[0]}" -ge 4 ]; then
+          shopt -s globstar checkjobs
+        fi
+        if [ -z "''${BASH_COMPLETION_VERSINFO:-}" ]; then
+          . "${pkgs.bash-completion}/etc/profile.d/bash_completion.sh"
+        fi
+      fi
+    '';
     historyControl = [ "ignoredups" "ignorespace" ];
     initExtra = ''
       PS1="\[\e[36m\]\u@\H\[\e[m\] | \d -- \A\n[\w]\$ "
@@ -52,8 +68,6 @@ in
       "histappend"
       "checkwinsize"
       "extglob"
-      "globstar"
-      "checkjobs"
     ];
     sessionVariables = {
       NNN_PLUG = "v:imgview;p:preview-tui";

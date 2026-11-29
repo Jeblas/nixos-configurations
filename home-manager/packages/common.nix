@@ -15,6 +15,7 @@ let
     fd
     fzf
     htop
+    iperf3
     lazydocker
     lazygit
     less

@@ -9,12 +9,13 @@
 let
   packages = with pkgs; [
     brave
+    # discord
     localsend
     obsidian
+    opencode-desktop
     spotify
     signal-desktop
-    opencode-desktop
-    # discord
+    transmission_4
   ];
 in
 builtins.filter (p: !(builtins.elem p.pname excludedPackages)) packages

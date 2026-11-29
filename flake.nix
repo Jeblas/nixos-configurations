@@ -53,6 +53,7 @@
               home = {
                 username = primaryUser;
                 homeDirectory = "/Users/${primaryUser}";
+                backupFileExtension = "hm.bkp";
               };
               # typescript-vim (programs.neovim) and vscode
               # (programs.vscode) are unfree; the pkgs import above sets this
@@ -64,6 +65,13 @@
                 inherit pkgs;
                 excludedPackages = config.myConfig.desktopPackageExcludes;
               };
+            })
+            ({ pkgs, ... }: {
+              home.packages = with pkgs; [
+                # iina
+                cloudflared
+                cloudflare-warp
+              ];
             })
           ];
         };
@@ -86,6 +94,7 @@
               home = {
                 username = primaryUser;
                 homeDirectory = "/home/${primaryUser}";
+                backupFileExtension = "hm.bkp";
               };
               # typescript-vim (programs.neovim) and vscode
               # (programs.vscode) are unfree; the pkgs import above sets this
