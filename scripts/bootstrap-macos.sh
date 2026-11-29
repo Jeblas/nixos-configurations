@@ -11,7 +11,7 @@ set -euo pipefail
 
 IMAGE="jeblas-macos"
 REPO_URL="https://github.com/Jeblas/nixos-configurations.git"
-REPO_DIR="${REPO_DIR:-$HOME/git/nixos-configurations}"
+REPO_DIR="${REPO_DIR:-$HOME/sources/nixos-configurations}"
 # The image hardcodes homeDirectory = /Users/<primaryUser> (lib/users.nix),
 # so bootstrapping as anyone else would write the profile to the wrong place.
 EXPECTED_USER="jeblas"
