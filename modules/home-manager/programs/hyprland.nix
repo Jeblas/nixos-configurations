@@ -453,7 +453,7 @@ in
           temperature = 6500;
         }
         {
-          time = "21:00";
+          time = "18:00";
           temperature = 3500;
         }
       ];
