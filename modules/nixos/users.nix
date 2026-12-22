@@ -40,8 +40,7 @@ in
           hashedPassword = u.hashedPassword;
           extraGroups = [ "wheel" ] ++ lib.optionals config.networking.networkmanager.enable [ "networkmanager" ];
 
-          openssh.authorizedKeys.keys = [
-          ];
+          openssh.authorizedKeys.keys = u.opensshKeys;
 
           packages = with pkgs; [ ];
         });
