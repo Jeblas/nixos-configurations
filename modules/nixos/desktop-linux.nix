@@ -55,11 +55,16 @@
   };
 
   environment.systemPackages = [
-    pkgs.udiskie
     pkgs.qt6Packages.qt6ct
   ];
 
+  # udisksd is only the mechanism: it mounts nothing by itself, it exposes
+  # mount/unmount over D-Bus. The session daemon that acts on insert is
+  # udiskie, enabled per user in modules/home-manager/programs/hyprland.nix
+  # (services.udiskie) — it is no longer installed here.
   services.udisks2.enable = true;
+  # Mount shared under /media (root:root 0775) instead of the ACL-controlled
+  # /run/media/$USER/... — see the option's name; it does not mount anything.
   services.udisks2.mountOnMedia = true;
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
 }

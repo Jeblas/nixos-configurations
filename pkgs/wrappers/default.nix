@@ -10,6 +10,7 @@ let
   callPackage = lib.callPackageWith autoArgs;
 in
 {
+  disk-menu = callPackage ./disk-menu.nix { };
   flexoki-toggle = callPackage ./flexoki-toggle.nix { };
   flexoki-theme-status = callPackage ./flexoki-theme-status.nix { };
   hypr-power-menu = callPackage ./hypr-power-menu.nix { };

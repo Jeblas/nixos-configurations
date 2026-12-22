@@ -115,6 +115,7 @@ in
           "battery"
           "power-profiles-daemon"
           "keyboard-state"
+          "custom/removable"
           "custom/theme"
           "custom/power"
           "clock"
@@ -144,6 +145,20 @@ in
           format = "";
           tooltip-format = "Wireless settings (impala)";
           on-click = "${pkgs.ghostty}/bin/ghostty -e ${pkgs.impala}/bin/impala";
+        };
+
+        # Removable media. udiskie (services.udiskie) mounts on insert; this
+        # button only covers what it leaves behind — a filesystem it refused —
+        # and unmounting without a terminal. The script prints nothing when no
+        # removable filesystem is attached, and waybar hides the module then.
+        "custom/removable" = {
+          exec = "${wrappers.disk-menu}/bin/disk-menu status";
+          return-type = "json";
+          format = "{}";
+          hide-empty-text = true;
+          tooltip = true;
+          interval = 5;
+          on-click = "${wrappers.disk-menu}/bin/disk-menu menu";
         };
 
         # Waybar hides this module entirely when there is no battery, so it is
@@ -328,6 +343,7 @@ in
       #temperature,
       #network,
       #custom-wireless,
+      #custom-removable,
       #bluetooth,
       #battery,
       #pulseaudio,
@@ -340,6 +356,12 @@ in
         padding: 0 8px;
       }
 
+      /* A removable filesystem that is not mounted wants attention; a mounted
+         one looks like any other icon in the bar. */
+      #custom-removable.unmounted {
+        color: ${theme.orange."400"};
+      }
+
       #battery.warning {
         color: ${theme.orange."400"};
       }
@@ -348,6 +370,18 @@ in
         color: ${theme.red."400"};
       }
     '';
+  };
+
+  # Removable media. udisksd only exposes mount/unmount over D-Bus, so a
+  # session daemon has to act on insert; this is the one that does. The unit
+  # is WantedBy=graphical-session.target, which Hyprland brings up through
+  # start-hyprland — no exec-once needed. tray = "never": the bar has
+  # custom/removable, and udiskie's tray wants tray.target otherwise.
+  services.udiskie = {
+    enable = true;
+    automount = true;
+    notify = true;
+    tray = "never";
   };
 
   services.mako = {

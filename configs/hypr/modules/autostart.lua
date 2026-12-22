@@ -25,8 +25,11 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("flexoki-toggle " .. scheme .. " --no-reload")
 
     -- Guarded: if this handler ever runs again (config reload), don't stack
-    -- a second bar / second udiskie on top of the running ones.
-    hl.exec_cmd("pgrep -f '[u]diskie' >/dev/null || udiskie")
+    -- a second bar / second wallpaper daemon on top of the running ones.
+    -- `pgrep -x` matches the process name only; with `-f` the guard's own
+    -- shell command line would contain the name and skip the launch.
+    -- (udiskie is not started here: services.udiskie ships a systemd user
+    -- unit that graphical-session.target already pulls in.)
     hl.exec_cmd("pgrep -x waybar  >/dev/null || waybar")
     hl.exec_cmd("pgrep -x hyprpaper >/dev/null || hyprpaper")
 end)
